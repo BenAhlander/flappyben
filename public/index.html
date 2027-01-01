@@ -20,7 +20,7 @@ h1{font-size:clamp(50px,15.5vw,104px);margin-top:11vh}
 #load{justify-content:center;gap:16px}
 #track{width:180px;height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden}#bar{height:100%;width:0;background:#fff}
 #score{font-size:76px;margin-top:8vh}
-#say{position:fixed;left:0;top:0;max-width:min(230px,60vw);width:max-content;padding:8px 14px;border-radius:18px;background:#fff;color:#14262c;font:600 16px/1.25 Figtree,system-ui,sans-serif;text-shadow:none;box-shadow:0 3px 14px rgba(8,26,34,.35)}#say[hidden]{display:none}#say:not([hidden]){animation:pop .25s ease-out}
+#say{position:fixed;left:0;top:0;max-width:min(230px,60vw);width:max-content;padding:8px 14px;border-radius:18px;background:rgba(255,255,255,.84);color:#14262c;font:600 16px/1.25 Figtree,system-ui,sans-serif;text-shadow:none;box-shadow:0 3px 14px rgba(8,26,34,.35)}#say[hidden]{display:none}#say:not([hidden]){animation:pop .25s ease-out}
 @keyframes pop{0%{opacity:0;scale:.6}70%{scale:1.06}100%{opacity:1;scale:1}}
 #note2{font-weight:600;font-size:20px;opacity:0;margin-top:2px}#note2.loud{color:#ffd98a;font-size:26px}#note2.go{animation:note .95s ease-out both}@keyframes note{0%{opacity:0;transform:scale(.7)}18%{opacity:1;transform:scale(1.08)}30%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 #power{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,4vh);display:flex;gap:8px}#power div{position:relative;min-width:116px;padding:7px 14px;border-radius:17px;overflow:hidden;background:rgba(9,30,38,.55);font-size:15px;text-shadow:none}#power i{position:absolute;left:0;top:0;bottom:0;width:100%;opacity:.45}#power b{position:relative;font-weight:600}

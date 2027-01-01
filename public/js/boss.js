@@ -69,7 +69,7 @@ export class Boss {
   reset() { this.mode = null; this.gates.length = 0; this.beaten = 0; this.angry = false; this.line = null; this.yolk.visible = false; for (const f of this.birds) f.group.visible = false; this.draw(0); this.ui(null); }
   // Called while the level is being laid out, well before the fight starts.
   add(x, mid, gap, index) { const i = kindAt(index), k = index % EVERY; this.gates.push({ hot: k >= FIGHT - 3, x, mid, gap: gap + KINDS[i].gap, i, t: -1, k: index % EVERY, ph: R() * 6.28, done: false, rot: Array.from({ length: 12 }, () => [R() * 6, R() * 6, R() * 2 - 1]) }); }
-  say(i, secs = 1.9) { this.line = { text: this.kind.say[i], t: secs }; }
+  say(i, secs = 1.9) { this.line = { text: this.kind.say[i], t: this.i === 4 && i ? 1.3 : secs }; }
   enter(n) { this.i = kindAt(n); this.angry = false; this.shock = 0; this.spinA = 0; this.yolk.visible = false; this.say(0, 2.4); this.snd.stinger(); this.quake = 1; this.mode = 'in'; this.t = 0; this.hp = FIGHT; this.hurt = 0; this.vy = 0; this.birds.forEach((f, i) => { f.group.visible = i === this.i; f.char?.(0); }); this.snd.boss(this.kind.sound, 'in'); this.ui(this.kind.name, this.kind.hint); }
   // One attack dodged.
   hit() {
@@ -146,7 +146,7 @@ export class Boss {
     for (; sp < this.spouts?.length; sp++) this.spouts[sp].visible = false; if (this.streak) this.streak.offset.y = -(c * 1.1) % 2; if (this.yolk?.visible) { this.yolk.position.y = 0.06 + Math.sin(c * 2) * 0.03; this.yolk.rotation.y += dt * 0.3; this.yolk.position.x += dt * 0.5; }
     for (const n of NAMES) { const o = this[n]; if (!o) continue; o.visible = sets[n] > 0; o.count = sets[n]; o.instanceMatrix.needsUpdate = true; }
     // speech bubble
-    const el = document.getElementById('say'), L = this.line; if (L) { L.t -= dt; if (L.t <= 0 || !camera || !this.bubble_at) { this.line = null; el.hidden = true; } else if (this.t > 0.7 || this.mode !== 'in') { if (el.textContent !== L.text) el.textContent = L.text; el.hidden = false; tv.set(...this.bubble_at).project(camera); const W = innerWidth, hw = el.offsetWidth / 2 + 10, clear = W >= 700 ? W / 2 + 85 + hw : hw; /* never over the score */ el.style.transform = `translate(${Math.max(clear, Math.min(W - hw, (tv.x * 0.5 + 0.5) * W))}px, ${Math.max(innerWidth < 700 && innerHeight > 480 ? 8.5 * innerHeight / 100 + 84 + el.offsetHeight : el.offsetHeight + 8, (0.5 - tv.y * 0.5) * innerHeight)}px) translate(-50%, -100%)`; } } else if (!el.hidden) el.hidden = true;
+    const el = document.getElementById('say'), L = this.line; if (L) { L.t -= dt; if (L.t <= 0 || !camera || !this.bubble_at) { this.line = null; el.hidden = true; } else if (this.t > 0.7 || this.mode !== 'in') { if (el.textContent !== L.text) el.textContent = L.text; el.hidden = false; const W = innerWidth, hw = el.offsetWidth / 2 + 10, bird = (tv.set(x, 4.8, 0).project(camera).x * 0.5 + 0.5) * W + 34; tv.set(...this.bubble_at).project(camera); const clear = W >= 700 ? W / 2 + 85 + hw : Math.min(W - hw, bird + hw); /* never over the score or the player */ el.style.transform = `translate(${Math.max(clear, Math.min(W - hw, (tv.x * 0.5 + 0.5) * W))}px, ${Math.max(innerWidth < 700 && innerHeight > 480 ? 8.5 * innerHeight / 100 + 84 + el.offsetHeight : el.offsetHeight + 8, (0.5 - tv.y * 0.5) * innerHeight)}px) translate(-50%, -100%)`; } } else if (!el.hidden) el.hidden = true;
   }
   splash(a) { this.snd.splash(); this.debris.splash(this.pos.x, this.pos.z, a); this.water.ripple(this.pos.x, this.pos.z, 2.5); }
   ready() { for (const n of NAMES) this[n].count0 = this[n].count; }
