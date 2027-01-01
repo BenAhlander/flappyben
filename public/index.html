@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Flappy Ben</title>
-<meta name="description" content="Flappy Ben is a realistic 3D one-tap flying game made with three.js. You build your own flyer, from feathered birds to a paper plane or jet, put your selfie on its rider or pilot, and tap to steer it between broken limestone pillars above a misty lagoon at sunrise. Every 30 points a giant comic boss attacks. It keeps your best score, lets you hold to glide, and has calm generative music and a leaderboard where you play under any typed username. A side-scrolling arcade flyer for phone or desktop.">
+<meta name="description" content="Flappy Ben is a realistic 3D one-tap flying game made with three.js. You build your own flyer, from feathered birds to a paper plane or jet, put your selfie on its rider or pilot, and tap to steer it between broken limestone pillars above a misty lagoon at sunrise. The sky turns from day to sunset to moonlit night, powerups slow time or shield you, and every 30 points a giant comic boss attacks. It keeps your best score, lets you hold to glide, and has calm generative music and a leaderboard where you play under any typed username. A side-scrolling arcade flyer for phone or desktop.">
 <meta name="halcyon-api" content="/api">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@500;600&display=swap">
@@ -20,6 +20,10 @@ h1{font-size:clamp(50px,15.5vw,104px);margin-top:11vh}
 #load{justify-content:center;gap:16px}
 #track{width:180px;height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden}#bar{height:100%;width:0;background:#fff}
 #score{font-size:76px;margin-top:8vh}
+#say{position:fixed;left:0;top:0;max-width:min(230px,60vw);width:max-content;padding:8px 14px;border-radius:18px;background:#fff;color:#14262c;font:600 16px/1.25 Figtree,system-ui,sans-serif;text-shadow:none;box-shadow:0 3px 14px rgba(8,26,34,.35)}#say[hidden]{display:none}#say:not([hidden]){animation:pop .25s ease-out}
+@keyframes pop{0%{opacity:0;scale:.6}70%{scale:1.06}100%{opacity:1;scale:1}}
+#note2{font-weight:600;font-size:20px;opacity:0;margin-top:2px}#note2.loud{color:#ffd98a;font-size:26px}#note2.go{animation:note .95s ease-out both}@keyframes note{0%{opacity:0;transform:scale(.7)}18%{opacity:1;transform:scale(1.08)}30%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+#power{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,4vh);display:flex;gap:8px}#power div{position:relative;min-width:116px;padding:7px 14px;border-radius:17px;overflow:hidden;background:rgba(9,30,38,.55);font-size:15px;text-shadow:none}#power i{position:absolute;left:0;top:0;bottom:0;width:100%;opacity:.45}#power b{position:relative;font-weight:600}
 #boss{position:fixed;top:max(12px,2.4vh);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;white-space:nowrap}#boss[hidden]{display:none}
 #energy{width:110px;height:8px;border-radius:4px;background:rgba(9,30,38,.5);overflow:hidden}#energy i{display:block;height:100%;width:100%;background:#ffc98f;transition:width .25s}
 #card{position:fixed;left:16px;right:16px;top:42vh;opacity:0;font-weight:600;font-size:18px}#card div{font:400 clamp(40px,11vw,68px)/1.05 Marcellus,Georgia,serif;margin-bottom:8px}#card.go{animation:card 2.5s ease-out both}
@@ -60,7 +64,7 @@ ol{list-style:none;margin:0;padding:0;font-size:17px}li{display:flex;gap:12px;al
 #sheet h2{font:400 34px/1.05 Marcellus,Georgia,serif;margin:0 12px}#sheet p{margin:8px 12px 12px;font-size:15px}
 #full{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0}
 #close{margin-top:14px;min-height:46px;flex:none;border:0;border-radius:23px;background:#ffc98f;color:#14262c;font:600 17px Figtree,system-ui,sans-serif;cursor:pointer}
-@media(max-height:480px){h1{margin-top:5vh;font-size:56px}#menu .tap,#over .tap{bottom:14px;margin-bottom:14px}#over{padding-top:8px}#over .tap{margin:0}#nameform{bottom:48px}#create{bottom:102px;min-height:42px}[data-mode=over] #create{left:138px;transform:none}#over .tap{left:290px;right:112px;font-size:16px}#nameform label{display:none}#final{font-size:54px}#word,#best{display:inline;font-size:15px}#top{margin-top:6px;font-size:15px}#top li{padding:1px 12px}#top .p{width:26px;height:26px;margin:0}#score{font-size:54px;margin-top:4vh}}
+@media(max-height:480px){#boss{left:14px;transform:none}h1{margin-top:5vh;font-size:56px}#menu .tap,#over .tap{bottom:14px;margin-bottom:14px}#over{padding-top:8px}#over .tap{margin:0}#nameform{bottom:48px}#create{bottom:102px;min-height:42px}[data-mode=over] #create{left:138px;transform:none}#over .tap{left:290px;right:112px;font-size:16px}#nameform label{display:none}#final{font-size:54px}#word,#best{display:inline;font-size:15px}#top{margin-top:6px;font-size:15px}#top li{padding:1px 12px}#top .p{width:26px;height:26px;margin:0}#score{font-size:54px;margin-top:4vh}}
 @media(max-height:480px) and (max-width:799px){#shop{height:66vh}}
 </style>
 </head>
@@ -68,7 +72,7 @@ ol{list-style:none;margin:0;padding:0;font-size:17px}li{display:flex;gap:12px;al
 <canvas id="view" aria-label="Flappy Ben game view"></canvas>
 <div class="layer" id="load"><div>Waiting for first light</div><div id="track"><div id="bar"></div></div></div>
 <div class="layer" id="menu"><h1>Flappy Ben</h1><p id="best0"></p><p class="tap" id="go">Tap to fly, hold to glide</p></div>
-<div class="layer" id="hud"><div class="num" id="score">0</div><div id="boss" hidden><span id="bossname"></span><div id="energy"><i></i></div></div><div id="card" aria-live="polite"><div></div><span></span></div></div>
+<div class="layer" id="hud"><div class="num" id="score">0</div><div id="note2"></div><div id="power"></div><div id="say" hidden></div><div id="boss" hidden><span id="bossname"></span><div id="energy"><i></i></div></div><div id="card" aria-live="polite"><div></div><span></span></div></div>
 <div class="layer" id="over"><div class="num" id="final">0</div><p id="word">points</p><p id="best"></p><ol id="top"></ol><p class="tap" id="again">Tap to fly again</p></div>
 <form id="nameform" autocomplete="off"><label id="namelabel" for="name">Username</label><input id="name" maxlength="16" placeholder="Type any username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></form>
 <button id="create">Create your flyer</button>

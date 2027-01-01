@@ -2,7 +2,7 @@
 // and each player's device draws the picture from it. The recipe includes a thumbnail of the player's face only if
 // they saved their selfie after the notice that it shows on the public leaderboard (see shop.js).
 import * as THREE from 'three';
-import { SUN, SUN_COLOR } from './sky.js';
+import { DAY_SUN as SUN, DAY_COLOR as SUN_COLOR } from './sky.js';
 import { Flyer, RIDES, tidy } from './flyer.js';
 import { loadImage } from './shop.js';
 

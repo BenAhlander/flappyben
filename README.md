@@ -10,4 +10,8 @@ A one-tap flying game in three.js, with one leaderboard shared by everyone who p
 
 ## Bosses
 
-Every 30 points a boss replaces the next eight pillars (`public/js/boss.js`). Dodging an attack scores one point, like a pillar. `KINDS` holds the bosses and `edges()` how each attack moves.
+Every 30 points a boss replaces the next eight pillars (`public/js/boss.js`). `ORDER` is who comes when, `KINDS` holds each boss with a `gap` setting that makes it easier or harder, `edges()` moves the walls and `VOLLEYS` are the dragon's fireballs.
+
+## Sky, powerups and music
+
+`public/js/sky.js` paints day, sunset and night and fades between them; `main.js` decides which by score. `public/js/power.js` has the three powerups. `public/js/music.js` writes the score as you play.

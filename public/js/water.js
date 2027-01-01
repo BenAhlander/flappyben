@@ -27,7 +27,7 @@ export class Water {
       uniforms: this.u,
       vertexShader: 'varying vec3 vW; varying vec4 vP; uniform mat4 tm; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = tm * w; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */`
-        varying vec3 vW; varying vec4 vP; uniform sampler2D tRefl, tN; uniform float uTime; uniform vec3 uSunDir, uSunCol; uniform vec4 rip[6]; uniform vec3 cols[8];
+        varying vec3 vW; varying vec4 vP; uniform sampler2D tRefl, tN; uniform float uTime; uniform vec3 uSunDir, uSunCol, uDisc, uGlint; uniform float uNight; uniform vec4 rip[6]; uniform vec3 cols[8];
         ${HAZE}
         vec2 n2(vec2 p){ return texture2D(tN, p).xy * 2.0 - 1.0; }
         void main(){
@@ -46,11 +46,11 @@ export class Water {
           vec3 R = (texture2D(tRefl, clamp(uv + o, 0.002, 0.998)).rgb * 2.0 + texture2D(tRefl, clamp(uv + o * 1.9 + vec2(0.0, 0.004), 0.002, 0.998)).rgb + texture2D(tRefl, clamp(uv + o * 0.4, 0.002, 0.998)).rgb) * 0.25;
           // limestone lagoon: suspended silt scatters a milky jade
           float up = clamp(dot(N, uSunDir), 0.0, 1.0);
-          vec3 body = mix(vec3(0.006, 0.050, 0.052), vec3(0.030, 0.170, 0.150), pow(max(V.y, 0.0), 0.6)) * (0.55 + up * 1.5);
-          body += vec3(0.02, 0.10, 0.08) * max(0.0, n.x * 3.0 + 0.2);
+          vec3 body = mix(vec3(0.006, 0.050, 0.052), vec3(0.030, 0.170, 0.150), pow(max(V.y, 0.0), 0.6)) * (0.55 + up * 1.5) * mix(1.0, 0.16, uNight);
+          body += vec3(0.02, 0.10, 0.08) * (1.0 - 0.9 * uNight) * max(0.0, n.x * 3.0 + 0.2);
           vec3 c = mix(body, R, F);
-          vec3 H = normalize(V + uSunDir); c += uSunCol * pow(max(dot(N, H), 0.0), 900.0) * 26.0;
-          c = mix(c, vec3(0.78, 0.80, 0.78), clamp(foam, 0.0, 0.8));
+          vec3 H = normalize(V + uDisc); c += uGlint * pow(max(dot(N, H), 0.0), 900.0) * 26.0;
+          c = mix(c, vec3(0.78, 0.80, 0.78) * mix(1.0, 0.25, uNight), clamp(foam, 0.0, 0.8));
           gl_FragColor = vec4(haze(c, rel, cameraPosition.y), 1.0);
         }`,
     }));
