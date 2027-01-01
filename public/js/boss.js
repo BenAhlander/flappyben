@@ -23,7 +23,7 @@ export const KINDS = [
   { name: 'Lord Heartburn', hint: 'Weave around the fireballs', end: 'Lord Heartburn is burnt out', sound: 'dragon', gap: 0, say: ['I had the spicy nachos!', 'Pardon my breath!', 'EXTRA hot sauce!', 'I need an antacid…'] },
 ];
 // Volleys, as [how far ahead of the last ball, height, size, sway]. A height of 'you' is aimed at where the player is when it leaves his mouth.
-const VOLLEYS = [[[0, 'you', 0.50, 0]], [[0, 'you', 0.46, 0], [0, 'far', 0.46, 0]], [[0, 'you', 0.48, 1.3]], [[1.5, 'far', 0.44, 0], [0, 'you', 0.44, 0]], [[0, 4.8, 0.72, 2.2]], [[1.7, 'you', 0.46, 0], [0, 'far', 0.46, 0.7]], [[0, 'you', 0.44, 0], [0, 'up', 0.44, 0], [0, 'down', 0.44, 0]], [[1.6, 'far', 0.46, 0], [0, 'you', 0.80, 0.5]]];
+const VOLLEYS = [[[0, 'you', 0.46, 0]], [[0, 'you', 0.46, 0]], [[0, 'you', 0.46, 1.0]], [[0, 'you', 0.43, 0], [0, 'far', 0.43, 0]], [[0, 4.8, 0.66, 1.6]], [[1.0, 'you', 0.44, 0], [0, 'far', 0.44, 0.5]], [[0, 'you', 0.41, 0], [0, 'up', 0.41, 0], [0, 'down', 0.41, 0]], [[0, 'you', 0.76, 0.4]]];
 const NAMES = ['fire', 'ember','egg', 'chick', 'orange', 'melon', 'face', 'bubble', 'duckling', 'hay', 'cow', 'star', 'drop'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random;
 const THROW = 9.6, FLY = 0.8, STEP = 0.96, Z = -5.2; // throw distance, seconds in the air, spacing of things in a wall, depth of the boss
@@ -86,13 +86,13 @@ export class Boss {
     const lo = m - g.gap / 2, hi = m + g.gap / 2; return [g.i === 1 ? mix(0.5, lo, low) : lo, hi];
   }
   radius(g, j) { return g.i === 0 ? 0.40 : g.i === 1 ? 0.40 + (j % 3) * 0.03 : (j + g.k) % 3 ? 0.40 : 0.46; }
-  // Fireballs of a volley, as [x, y, r]. They close in a little faster than the world goes by.
-  balls(g, d = g.x - this.px) { return g.fire ? g.fire.map(([off, y, r, sway], i) => [this.px + d * 1.15 - off, Math.max(0.9, Math.min(8.9, y + Math.sin(d * 0.75 + g.ph + i * 2) * sway)), r]) : []; }
-  light(g, y) { const at = Math.max(1.6, Math.min(7.8, y)), H = { you: at, far: at > 4.7 ? at - 2.9 : at + 2.9, up: at + 2.9, down: at - 2.9 }; g.fire = VOLLEYS[g.k % VOLLEYS.length].map(([o, h, r, s]) => [o, H[h] ?? h, r, s]); }
+  // Fireballs of a volley, as [x, y, r]. They drift in at about the pace the world goes by, so there is time to read them.
+  balls(g, d = g.x - this.px) { return g.fire ? g.fire.map(([off, y, r, sway], i) => [this.px + d * 1.05 - off, Math.max(0.9, Math.min(8.9, y + Math.sin(d * 0.75 + g.ph + i * 2) * sway)), r]) : []; }
+  light(g, y) { const at = Math.max(1.6, Math.min(7.8, y)), H = { you: at, far: at > 4.7 ? at - 3.1 : at + 3.1, up: at + 3.1, down: at - 3.1 }; g.fire = VOLLEYS[g.k % VOLLEYS.length].map(([o, h, r, s]) => [o, H[h] ?? h, r, s]); }
   // The things in a wall, as [x, y, r, above?]. Centres start at the edge of the gap and go outwards.
   each(g, f) { if (g.i === 4) return; const [lo, hi] = this.edges(g), up = g.i === 0 ? 0.5 : 0; let j = 0; for (let y = hi + (up || this.radius(g, 0)); y < 11; y += STEP) { f(g.x + (j ? Math.sin(j * 2.3 + g.ph) * 0.1 : 0), y, this.radius(g, j), j); j++; } if (g.i !== 1) { let n = 6; for (let y = lo - (up || this.radius(g, 6)); y > -0.5; y -= STEP) { f(g.x + (n > 6 ? Math.sin(n * 2.3 + g.ph) * 0.1 : 0), y, this.radius(g, n), n); n++; } } }
   hits(x, y, r) {
-    for (const g of this.gates) { if (g.i === 4) { if (g.t >= 0 && this.mode !== 'down') for (const [bx, by, br] of this.balls(g)) { const q = Math.hypot(bx - x, by - y) - br * 0.86 - r; if (q < 0 && g.t > FLY * 0.7) return true; g.near = Math.min(g.near ?? 9, q); } continue; } if (g.t < FLY || Math.abs(g.x - x) > 1) continue; let bad = false; const tall = g.i === 0 ? 1.22 : 1; this.each(g, (bx, by, br) => { if (Math.hypot(bx - x, (by - y) / tall) < br * 0.94 + r) bad = true; }); if (g.i === 1 && Math.abs(g.x - x) < 0.30 + r && y - r < this.edges(g)[0] - 0.06) bad = true; if (bad) return true; }
+    for (const g of this.gates) { if (g.i === 4) { if (g.t >= 0 && this.mode !== 'down') for (const [bx, by, br] of this.balls(g)) { const q = Math.hypot(bx - x, by - y) - br * 0.80 - r; if (q < 0 && g.t > FLY * 0.7) return true; g.near = Math.min(g.near ?? 9, q); } continue; } if (g.t < FLY || Math.abs(g.x - x) > 1) continue; let bad = false; const tall = g.i === 0 ? 1.22 : 1; this.each(g, (bx, by, br) => { if (Math.hypot(bx - x, (by - y) / tall) < br * 0.94 + r) bad = true; }); if (g.i === 1 && Math.abs(g.x - x) < 0.30 + r && y - r < this.edges(g)[0] - 0.06) bad = true; if (bad) return true; }
     return false;
   }
   // Fixed step. Returns how many walls were passed.

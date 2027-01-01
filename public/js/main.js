@@ -76,7 +76,7 @@ async function boot() {
   let nextX = 0, count = 0, lastMid = 4.8;
   let treat = 4; // the obstacle the next powerup floats in front of
   const spawn = () => { const foe = isBoss(count), c = cols.find(c => !c.on); if (!c && !foe) return false; if (foe && count % EVERY === 0) nextX += 6.5; const gap = gapAt(count), lo = 1.35 + gap / 2, hi = 8.5 - gap / 2;  const was = lastMid; let m; do m = lo + Math.random() * (hi - lo); while (Math.abs(m - lastMid) > 3.3); lastMid = m;
-    if (foe) { boss.add(nextX, m, gap, count); nextX += SPACING; if (++count % EVERY === FIGHT) { nextX += 4.5; treat = count + 1; } return true; } // open air before and after a fight
+    if (foe) { boss.add(nextX, m, gap, count); nextX += SPACING + (boss.gates.at(-1).i === 4 ? 0.6 : 0); if (++count % EVERY === FIGHT) { nextX += 4.5; treat = count + 1; } return true; } // open air before and after a fight
     if (count >= treat && count % EVERY !== FIGHT) { pow.add(nextX - SPACING / 2, Math.max(2.2, Math.min(7.6, (was + m) / 2 + (Math.random() - 0.5) * 1.2))); treat = count + 7 + (Math.random() * 4 | 0); }
     Object.assign(c, { on: true, x: nextX, yl: m - gap / 2, yh: m + gap / 2, il: Math.random() * 4 | 0, ih: Math.random() * 4 | 0, done: false }); c.lo.forEach((g, i) => { g.visible = i === c.il; g.position.set(c.x, c.yl, 0); }); c.hi.forEach((g, i) => { g.visible = i === c.ih; g.position.set(c.x, c.yh, 0); }); nextX += SPACING; count++; return true; };
   const clearCols = () => { for (const c of cols) { c.on = false; [...c.lo, ...c.hi].forEach(g => g.visible = false); } boss.reset(); pow.reset(); };
