@@ -96,6 +96,8 @@ export class Board {
     if (mine && !top.some(r => r.key === me)) top.push({ ...mine, rank: '' });
     return top;
   }
+  // Everyone else on the board, lowest score first.
+  rivals() { const me = this.name ? keyOf(this.name) : ''; return this.shared.filter(r => r.key !== me && r.score > 0).sort((a, b) => a.score - b.score); }
   // The flyer that set the score. Older scores with none recorded show the kingfisher everyone starts with.
   picture(r) {
     const s = document.createElement('span'); s.className = 'p'; const f = r.flyer && typeof r.flyer === 'object' ? r.flyer : recipe(null);

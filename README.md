@@ -10,7 +10,21 @@ A one-tap flying game in three.js, with one leaderboard shared by everyone who p
 
 ## Bosses
 
-Every 30 points a boss replaces the next eight pillars (`public/js/boss.js`). `ORDER` is who comes when, `KINDS` holds each boss with a `gap` setting that makes it easier or harder, `edges()` moves the walls and `VOLLEYS` are the dragon's fireballs.
+Every 30 points a boss replaces the next eight pillars, and each one is a different little game (`public/js/fights.js` has the rules, `public/js/boss.js` the characters).
+
+| Points | Boss | The game |
+| --- | --- | --- |
+| 30 | Big Bertha | Time your way past giant bouncing eggs |
+| 60 | Captain Moo | Seen from behind: tilt, drag, mouse or arrow keys to steer |
+| 90 | Lord Heartburn | Weave around fireballs |
+| 120 | Admiral Squeak | Water ski behind him and jump the ducklings |
+| 150 | Tropical Tony | Every flap fires a seed: blast through the fruit |
+
+The tables at the top of `fights.js` list all eight attacks of each boss, so that is the place to make one easier or harder.
+
+## Speed and grandpa mode
+
+`speedAt` and `spaceAt` in `public/js/main.js` make the world faster and spread obstacles out to match. `GRANDPA` holds the easier rules; those scores are never sent to the leaderboard.
 
 ## Sky, powerups and music
 
