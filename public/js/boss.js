@@ -15,7 +15,7 @@ const ORDER = [0, 3, 4, 1, 2]; // who comes when: hen, cow, dragon, duck, toucan
 const kindAt = n => ORDER[(Math.floor(n / EVERY) - 1) % ORDER.length];
 // gap makes one boss easier or harder on its own. The last three attacks of a fight are the angry ones.
 export const KINDS = [
-  { name: 'Big Bertha', hint: 'Duck under the falling eggs', end: 'Bertha is over easy', sound: 'hen', gap: 0, hat: 'helmet', cfg: { ...fresh('chicken'), a: '#a4501f', b: '#d9924a', size: 1.25, eyes: true }, say: ['My omelette revenge!', 'Eggs-cuse me?!', 'Now I’m hard-boiled!', 'I’m scrambled!'] },
+  { name: 'Big Bertha', hint: 'Duck under the falling eggs', end: 'Bertha is over easy', sound: 'hen', gap: 0.2, hat: 'helmet', cfg: { ...fresh('chicken'), a: '#a4501f', b: '#d9924a', size: 1.25, eyes: true }, say: ['My omelette revenge!', 'Eggs-cuse me?!', 'Now I’m hard-boiled!', 'I’m scrambled!'] },
   { name: 'Admiral Squeak', hint: 'Fly over the water spouts', end: 'The Admiral has sprung a leak', sound: 'duck', gap: 0.30, hat: 'captain', cfg: { ...fresh('duck'), size: 1.15, eyes: true }, say: ['Prepare to be squeaky clean!', 'Quack shot!', 'Ducklings, attack!', 'Pffffffbbbt!'] },
   { name: 'Tropical Tony', hint: 'Time the swaying fruit', end: 'Tony is seeing stars', sound: 'toucan', gap: 0, cfg: { ...fresh('toucan'), nose: 1.35, hat: 'propeller', eyes: true }, say: ['Toucan play that game!', 'Orange you scared?', 'This is bananas!', 'Mango down!'] },
   { name: 'Captain Moo', hint: 'Slip through as the gap opens', end: 'Captain Moo has left the barn', sound: 'cow', gap: 0, say: ['Take me to your feeder!', 'Mooo-ve it!', 'Udder destruction!', 'Beam me up! Beam me up!'] },
@@ -88,7 +88,7 @@ export class Boss {
   radius(g, j) { return g.i === 0 ? 0.40 : g.i === 1 ? 0.40 + (j % 3) * 0.03 : (j + g.k) % 3 ? 0.40 : 0.46; }
   // Fireballs of a volley, as [x, y, r]. They drift in at about the pace the world goes by, so there is time to read them.
   balls(g, d = g.x - this.px) { return g.fire ? g.fire.map(([off, y, r, sway], i) => [this.px + d * 1.05 - off, Math.max(0.9, Math.min(8.9, y + Math.sin(d * 0.75 + g.ph + i * 2) * sway)), r]) : []; }
-  light(g, y) { const at = Math.max(1.6, Math.min(7.8, y)), H = { you: at, far: at > 4.7 ? at - 3.1 : at + 3.1, up: at + 3.1, down: at - 3.1 }; g.fire = VOLLEYS[g.k % VOLLEYS.length].map(([o, h, r, s]) => [o, H[h] ?? h, r, s]); }
+  light(g, y) { const at = Math.max(1.6, Math.min(7.8, y)), H = { you: at, far: at > 4.7 ? at - 3.1 : at + 3.1, up: at + 3.1, down: at - 3.1 }; g.fire = VOLLEYS[g.k % VOLLEYS.length].map(([o, h, r, s]) => [o, H[h] ?? h, r * (this.ease || 1), s]); }
   // The things in a wall, as [x, y, r, above?]. Centres start at the edge of the gap and go outwards.
   each(g, f) { if (g.i === 4) return; const [lo, hi] = this.edges(g), up = g.i === 0 ? 0.5 : 0; let j = 0; for (let y = hi + (up || this.radius(g, 0)); y < 11; y += STEP) { f(g.x + (j ? Math.sin(j * 2.3 + g.ph) * 0.1 : 0), y, this.radius(g, j), j); j++; } if (g.i !== 1) { let n = 6; for (let y = lo - (up || this.radius(g, 6)); y > -0.5; y -= STEP) { f(g.x + (n > 6 ? Math.sin(n * 2.3 + g.ph) * 0.1 : 0), y, this.radius(g, n), n); n++; } } }
   hits(x, y, r) {

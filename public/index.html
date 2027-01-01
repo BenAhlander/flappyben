@@ -28,10 +28,10 @@ h1{font-size:clamp(50px,15.5vw,104px);margin-top:11vh}
 #energy{width:110px;height:8px;border-radius:4px;background:rgba(9,30,38,.5);overflow:hidden}#energy i{display:block;height:100%;width:100%;background:#ffc98f;transition:width .25s}
 #card{position:fixed;left:16px;right:16px;top:42vh;opacity:0;font-weight:600;font-size:18px}#card div{font:400 clamp(40px,11vw,68px)/1.05 Marcellus,Georgia,serif;margin-bottom:8px}#card.go{animation:card 2.5s ease-out both}
 @keyframes card{0%{opacity:0;transform:translateY(14px)}12%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}@media(prefers-reduced-motion:reduce){@keyframes card{0%,100%{opacity:0}12%,78%{opacity:1}}}
-#over{justify-content:flex-start;padding-top:7vh;background:rgba(9,30,38,.34)}
+#over{justify-content:flex-start;padding-top:max(7vh,60px);background:rgba(9,30,38,.34)}
 #final{font-size:clamp(84px,17vh,150px)}#over p{margin:6px 0 0}#best{font-size:20px;font-weight:600;color:#ffc98f}#over .tap{position:fixed;left:0;right:0;bottom:max(66px,11vh);font-weight:600;font-size:19px}
 .pill{position:fixed;bottom:12px;min-height:44px;padding:0 14px;font:600 14px Figtree,system-ui,sans-serif;color:#fff;background:rgba(9,30,38,.38);border:0;border-radius:22px;cursor:pointer}
-#mute{right:12px}#open{left:12px}
+#mute{right:12px}#grandpa{right:12px;top:max(12px,env(safe-area-inset-top));bottom:auto}#grandpa[aria-pressed=true]{background:#ffc98f;color:#14262c}#open{left:12px}
 .pill:focus-visible,#close:focus-visible{outline:2px solid #fff;outline-offset:2px}
 [data-mode=load] .pill,[data-mode=play] .pill,[data-mode=dead] .pill{visibility:hidden}
 #nameform{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12vh + 46px);display:grid;gap:6px;width:min(250px,80vw);text-align:center;text-shadow:0 1px 10px rgba(8,26,34,.6)}
@@ -41,7 +41,7 @@ h1{font-size:clamp(50px,15.5vw,104px);margin-top:11vh}
 #name::placeholder{color:rgba(255,255,255,.75)}#name:focus{outline:2px solid #fff;outline-offset:2px}
 #create{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12vh + 132px);min-height:46px;padding:0 22px;border:0;border-radius:23px;background:#ffc98f;color:#14262c;font:600 17px Figtree,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 body:not([data-mode=menu]):not([data-mode=over]) #create{visibility:hidden}
-[data-mode=over] #create{bottom:12px;min-height:44px;font-size:14px;padding:0 14px}[data-mode=shop] .pill,[data-mode=shop] #nameform{visibility:hidden}
+[data-mode=over] #create{bottom:12px;min-height:44px;font-size:14px;padding:0 14px}@media(max-width:420px){[data-mode=over] .pill,[data-mode=over] #create{padding:0 11px;font-size:13px}}[data-mode=shop] .pill,[data-mode=shop] #nameform{visibility:hidden}
 #shop{position:fixed;left:0;right:0;bottom:0;height:min(47vh,400px);display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;box-sizing:border-box;background:#0e2c35;border-radius:20px 20px 0 0;transform:translateY(105%);visibility:hidden;transition:transform .35s,visibility .35s;touch-action:manipulation}
 [data-mode=shop] #shop{transform:none;visibility:visible}
 #tabs{display:flex;gap:4px}#tabs button{flex:1;min-height:44px;border:0;border-radius:12px;background:none;color:#cfe0e2;font:600 15px Figtree,system-ui,sans-serif;cursor:pointer;padding:0 4px}#tabs [aria-pressed=true]{background:#1d4a56;color:#fff}
@@ -77,6 +77,7 @@ ol{list-style:none;margin:0;padding:0;font-size:17px}li{display:flex;gap:12px;al
 <form id="nameform" autocomplete="off"><label id="namelabel" for="name">Username</label><input id="name" maxlength="16" placeholder="Type any username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></form>
 <button id="create">Create your flyer</button>
 <button class="pill" id="open">Leaderboard</button>
+<button class="pill" id="grandpa" aria-pressed="false">Grandpa mode off</button>
 <button class="pill" id="mute">Music on</button>
 <section id="shop" aria-label="Create your flyer"><div id="tabs"></div><div id="pane"></div><div id="foot"><button id="surprise">Surprise me</button><button id="done">Ready to fly</button></div></section>
 <input type="file" id="pick" accept="image/*" hidden><input type="file" id="snap" accept="image/*" capture="user" hidden>
