@@ -1,6 +1,6 @@
 // Original generative score in D: warm pads, a soft plucked melody and a low pulse.
 // Phrases are made up as you play, then repeated and varied so they feel like a tune.
-// `level` (0 to 4) adds layers as a run goes on.
+// `level` (0 to 4) adds layers as a run goes on. Level 5 is a boss fight: a driving low pulse and a busier drum.
 import { rng, mix } from './noise.js';
 
 const STEP = 60 / 74 / 4; // one sixteenth note
@@ -45,7 +45,7 @@ export class Music {
       const half = Math.floor(bar / 2), at = (bar % 2) * 16 + i; // melody, snapped to the harmony on strong beats
       for (const [k, m] of this.phrase[half]) if (k === at && (L > 0 || R() < 0.6)) { const n = snap(m, k % 8 === 0 ? ch.slice(1).map(x => x % 12) : PENTA); this.pluck(t, n, 0.125 + R() * 0.03, 1.9, (R() - 0.5) * 0.4); if (L > 3 && k % 8 === 0) this.pluck(t + STEP, n + 12, 0.03, 1.3, 0.4); }
       if (L > 1 && i % 2 === 0) this.pluck(t, ch[1 + [0, 2, 1, 3, 2, 1, 3, 2][i / 2]], 0.030 + (i % 8 === 0 ? 0.012 : 0), 0.7, i % 4 ? -0.45 : 0.45);
-      if (L > 1 && i % 8 === 0) this.beat(t, 0.20); if (L > 2 && i % 2 === 0) this.shake(t, i % 4 === 2 ? 0.030 : 0.012);
+      if (L > 1 && i % (L > 4 ? 4 : 8) === 0) this.beat(t, L > 4 ? 0.26 : 0.20); if (L > 4 && i % 2 === 0) this.bass(t, ch[0] + (i % 8 === 6 ? 12 : 0), i % 4 ? 0.06 : 0.10, 0.16); if (L > 2 && i % 2 === 0) this.shake(t, i % 4 === 2 ? 0.030 : 0.012);
     }
   }
 }

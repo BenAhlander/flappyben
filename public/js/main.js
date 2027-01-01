@@ -11,6 +11,7 @@ import { Flyer } from './flyer.js';
 import { Shop, savedFlyer, savedFace } from './shop.js';
 import { Board } from './board.js';
 import { Portraits } from './portrait.js';
+import { Boss, EVERY, FIGHT, isBoss } from './boss.js';
 import { Sound } from './audio.js';
 import { fbm, smooth, mix } from './noise.js';
 
@@ -36,6 +37,8 @@ async function boot() {
   const water = new Water(); scene.add(water.mesh); await step(0, 1, 0.9);
   const mine = savedFlyer(), bird = new Flyer(scene, mine, await savedFace()), debris = new Debris(contourTexture()); debris.paint(bird.colors); scene.add(debris.f, debris.d);
   const sun = new THREE.DirectionalLight(SUN_COLOR, 4.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);
+
+  const snd = new Sound(), boss = new Boss(scene, snd, water, debris); await boss.build(t => step(0.9, 0.95, t)); boss.ready();
 
   // drifting mist just above the water
   const mist = new THREE.Group(); {
@@ -68,12 +71,13 @@ async function boot() {
   // ---- columns ----
   const cols = Array.from({ length: 9 }, () => { const mk = a => a.map(v => { const g = new THREE.Group(), r = new THREE.Mesh(v.rock, rocks.near), p = new THREE.Mesh(v.plants, rocks.plantMat); r.castShadow = r.receiveShadow = p.castShadow = p.receiveShadow = true; g.add(r, p); g.visible = false; scene.add(g); return g; }); return { lo: mk(rocks.lower), hi: mk(rocks.upper), on: false }; });
   let nextX = 0, count = 0, lastMid = 4.8;
-  const spawn = () => { const c = cols.find(c => !c.on); if (!c) return false; const gap = gapAt(count), lo = 1.35 + gap / 2, hi = 8.5 - gap / 2; let m; do m = lo + Math.random() * (hi - lo); while (Math.abs(m - lastMid) > 3.3); lastMid = m;
+  const spawn = () => { const foe = isBoss(count), c = cols.find(c => !c.on); if (!c && !foe) return false; if (foe && count % EVERY === 0) nextX += 6.5; const gap = gapAt(count), lo = 1.35 + gap / 2, hi = 8.5 - gap / 2; let m; do m = lo + Math.random() * (hi - lo); while (Math.abs(m - lastMid) > 3.3); lastMid = m;
+    if (foe) { boss.add(nextX, m, gap, count); nextX += SPACING; if (++count % EVERY === FIGHT) nextX += 4.5; return true; } // open air before and after a fight
     Object.assign(c, { on: true, x: nextX, yl: m - gap / 2, yh: m + gap / 2, il: Math.random() * 4 | 0, ih: Math.random() * 4 | 0, done: false }); c.lo.forEach((g, i) => { g.visible = i === c.il; g.position.set(c.x, c.yl, 0); }); c.hi.forEach((g, i) => { g.visible = i === c.ih; g.position.set(c.x, c.yh, 0); }); nextX += SPACING; count++; return true; };
-  const clearCols = () => { for (const c of cols) { c.on = false; [...c.lo, ...c.hi].forEach(g => g.visible = false); } };
+  const clearCols = () => { for (const c of cols) { c.on = false; [...c.lo, ...c.hi].forEach(g => g.visible = false); } boss.reset(); };
 
   // ---- state ----
-  const pics = new Portraits(renderer, sky.envMap), board = new Board(pics, () => ({ ...bird.cfg, face: bird.rider && shop.thumb })), snd = new Sound(), S = { mode: 'menu', x: 0, y: 4.9, px: 0, py: 4.9, vy: 0, held: false, lift: 0, mom: 0, lead: 0, n: 0, best: store.get(), pitch: 0, roll: 0, slow: 0, deadT: 0, hero: 1, shake: 0, wet: false, t: 0, spin: 0 };
+  const pics = new Portraits(renderer, sky.envMap), board = new Board(pics, () => ({ ...bird.cfg, face: bird.rider && shop.thumb })), S = { mode: 'menu', x: 0, y: 4.9, px: 0, py: 4.9, vy: 0, held: false, lift: 0, mom: 0, lead: 0, n: 0, best: store.get(), pitch: 0, roll: 0, slow: 0, deadT: 0, hero: 1, shake: 0, wet: false, t: 0, spin: 0 };
   pics.allowed = () => S.mode !== 'play' && S.mode !== 'dead';
   const show = m => { document.body.dataset.mode = m; };
   const setScore = () => { $('score').textContent = S.n; };
@@ -84,12 +88,13 @@ async function boot() {
   const shop = new Shop(mine, bird.face, (c, f) => { bird.build(c, f); debris.paint(bird.colors); bird.flap(); snd.flap(bird.sound); }, () => { S.mode = 'menu'; show('menu'); });
   shop.onRemove = () => board.removeFace();
   $('create').addEventListener('click', () => { snd.start(); if (S.mode === 'over') { clearCols(); debris.clear(); bird.reset(); S.y = S.py = 4.9; S.pitch = 0; S.wet = false; snd.music?.dip(false); } S.mode = 'shop'; shop.draw(); show('shop'); $('create').blur(); });
-  function begin() { bird.reset(); board.clearPending(); board.start(); clearCols(); debris.clear(); count = 0; lastMid = 4.8; nextX = S.x + 9.5; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: 0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0 }); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
+  function begin() { bird.reset(); board.clearPending(); board.start(); clearCols(); debris.clear(); count = T.from || 0; lastMid = 4.8; nextX = S.x + 9.5; const n0 = count; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: n0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0 }); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
   function flap() { S.vy = Math.max(S.vy, FLAP * 0.72); S.lift = 0.06; // answers at once, then swells
     bird.flap(); snd.flap(bird.sound); if (S.y < 1.5) water.ripple(S.x, 0.1, 0.35); }
   function press() { snd.start(); if (S.mode === 'menu') begin(); else if (S.mode === 'play') flap(); else if (S.mode === 'over' && S.deadT > 0.9) { S.y = 4.9; S.pitch = 0; begin(); } }
-  function crash(splash) { S.mode = 'dead'; S.held = false; snd.air(0); snd.music?.dip(true); snd.layer(0); S.deadT = 0; S.shake = calm ? 0 : 1; S.slow = splash ? 0 : 0.22; if (!splash) { debris.burst(bird.group.position, 22, 0.5); snd.hit(); bird.eject(2); S.vy = 2.2; S.spin = -5; } const rec = S.n > S.best; if (rec) { S.best = S.n; store.set(S.best); } $('final').textContent = S.n; $('word').textContent = S.n === 1 ? 'pillar cleared' : 'pillars cleared'; $('best').textContent = rec ? 'New best' : `Best ${S.best}`; board.finish(S.n); show('dead'); }
-  const hits = (x, y, r) => { for (const c of cols) { if (!c.on || Math.abs(c.x - x) > 2.2) continue; for (const [v, base, d] of [[rocks.lower[c.il], c.yl, -1], [rocks.upper[c.ih], c.yh, 1]]) for (let dy = -r; dy <= r; dy += 0.05) { const t = (y + dy - base) * d; if (t < 0) continue; const p = v.prof[Math.min(v.prof.length - 1, t / v.step | 0)], e = Math.sqrt(r * r - dy * dy); if (x + e > c.x + p[0] + 0.05 && x - e < c.x + p[1] - 0.05) return true; } } return false; };
+  function crash(splash) { S.mode = 'dead'; S.held = false; snd.air(0); snd.music?.dip(true); snd.layer(0); S.deadT = 0; S.shake = calm ? 0 : 1; S.slow = splash ? 0 : 0.22; if (!splash) { debris.burst(bird.group.position, 22, 0.5); snd.hit(); bird.eject(2); S.vy = 2.2; S.spin = -5; } const rec = S.n > S.best; if (rec) { S.best = S.n; store.set(S.best); } $('final').textContent = S.n; $('word').textContent = (S.n === 1 ? 'point' : 'points') + (boss.beaten ? `, ${boss.beaten} boss${boss.beaten > 1 ? 'es' : ''} beaten` : ''); $('best').textContent = rec ? 'New best' : `Best ${S.best}`; board.finish(S.n); show('dead'); }
+  const point = mid => { S.n++; setScore(); snd.pass(S.n, Math.abs(S.y - mid) < 0.4); if (S.n % EVERY === 0) boss.enter(S.n); snd.layer(boss.mode && boss.mode !== 'down' ? 5 : S.n < 5 ? 1 : S.n < 12 ? 2 : S.n < 25 ? 3 : 4); };
+  const hits = (x, y, r) => { if (boss.hits(x, y, r)) return true; for (const c of cols) { if (!c.on || Math.abs(c.x - x) > 2.2) continue; for (const [v, base, d] of [[rocks.lower[c.il], c.yl, -1], [rocks.upper[c.ih], c.yh, 1]]) for (let dy = -r; dy <= r; dy += 0.05) { const t = (y + dy - base) * d; if (t < 0) continue; const p = v.prof[Math.min(v.prof.length - 1, t / v.step | 0)], e = Math.sqrt(r * r - dy * dy); if (x + e > c.x + p[0] + 0.05 && x - e < c.x + p[1] - 0.05) return true; } } return false; };
 
   addEventListener('pointerdown', e => { if (board.isOpen) { if (e.target.id === 'board') board.toggle(false); return; }
     if (S.mode === 'shop' || e.target.closest('button,form')) return; if (document.activeElement === $('name')) { e.preventDefault(); $('name').blur(); return; } // first tap outside only finishes typing
@@ -111,7 +116,8 @@ async function boot() {
     S.mom = mix(S.mom, Math.max(-0.07, Math.min(0.13, -S.vy * 0.02)), 1 - Math.exp(-dt * 2.2)); const v = speedAt(S.n) * (1 + S.mom);
     if (S.mode === 'play') {
       S.x += v * dt; if (S.y > CEIL) { S.y = CEIL; S.vy = Math.min(0, S.vy); }
-      for (const c of cols) { if (c.on && !c.done && c.x < S.x) { c.done = true; S.n++; setScore(); snd.pass(S.n, Math.abs(S.y - (c.yl + c.yh) / 2) < 0.4); snd.layer(S.n < 5 ? 1 : S.n < 12 ? 2 : S.n < 25 ? 3 : 4); } if (c.on && c.x < S.x - 9 - 8 * Math.max(0, camera.aspect - 1)) { c.on = false; [...c.lo, ...c.hi].forEach(g => g.visible = false); } }
+      for (const c of cols) { if (c.on && !c.done && c.x < S.x) { c.done = true; point((c.yl + c.yh) / 2); } if (c.on && c.x < S.x - 9 - 8 * Math.max(0, camera.aspect - 1)) { c.on = false; [...c.lo, ...c.hi].forEach(g => g.visible = false); } }
+      for (const g of boss.tick(dt, S.x)) { boss.hit(); point(g.mid); }
       while (nextX < S.x + 16 + 10 * Math.max(0, camera.aspect - 1) && spawn());
       const cs = Math.cos(S.pitch), sn = Math.sin(S.pitch); if (!T.god && (hits(S.x + cs * 0.02, S.y + sn * 0.02, 0.115) || hits(S.x + cs * 0.27, S.y + sn * 0.27, 0.075) || hits(S.x + cs * 0.5, S.y + sn * 0.5, 0.02))) crash(false);
     } else { S.x += 0.7 * dt * (S.wet ? 0 : 1); }
@@ -126,7 +132,7 @@ async function boot() {
     const dead = S.mode === 'dead' || S.mode === 'over', want = dead ? S.pitch + S.spin * dt : Math.max(-1.15, Math.min(0.55, S.vy > 0 ? S.vy * 0.075 : S.vy * 0.095));
     S.pitch = dead ? want : mix(S.pitch, want, 1 - Math.exp(-dt * (S.vy > 0 ? 13 : 6)));
     bird.group.position.set(S.x, S.y, 0); bird.group.visible = S.y > -0.6;
-    bird.group.rotation.set(0.30 + Math.sin(S.t * 1.3) * 0.05 + (dead ? S.deadT * 1.5 : 0), -0.10, S.pitch, 'YZX'); bird.pose(dt, S.vy, dead ? 1 : 0, S.mode === 'play' && S.held && S.vy < 1 ? 1 : 0); if (S.mode === 'play') snd.air(Math.min(1, Math.max(0.12, -S.vy / 9 + S.mom * 2))); debris.update(dt);
+    bird.group.rotation.set(0.30 + Math.sin(S.t * 1.3) * 0.05 + (dead ? S.deadT * 1.5 : 0), -0.10, S.pitch, 'YZX'); bird.pose(dt, S.vy, dead ? 1 : 0, S.mode === 'play' && S.held && S.vy < 1 ? 1 : 0); if (S.mode === 'play') snd.air(Math.min(1, Math.max(0.12, -S.vy / 9 + S.mom * 2))); boss.draw(dt, S.x, camera.aspect); debris.update(dt);
     for (const o of rocks.islands) { const lim = -o.position.z * 0.9 * Math.max(1, camera.aspect) * 0.5 + 60; if (o.position.x < S.x - Math.min(lim, o.userData.span / 2)) o.position.x += o.userData.span; }
     for (const q of mist.children) { q.position.x -= dt * 0.25; if (q.position.x < S.x - 40) q.position.x += q.userData.span; }
 
@@ -139,7 +145,7 @@ async function boot() {
     camera.position.lerpVectors(pB, pA, h); look.lerpVectors(lB, lA, h); camera.position.x += Math.sin(S.t * 91) * sh; camera.position.y += Math.sin(S.t * 77) * sh; camera.lookAt(look); camera.updateMatrixWorld();
 
     sun.target.position.set(S.x + 2, 4.5, 0); sun.position.copy(sun.target.position).addScaledVector(SUN, 25); water.mesh.position.x = Math.round(S.x);
-    const cu = water.u.cols.value; cu.forEach((v3, i) => { const c = cols[i]; c && c.on ? v3.set(c.x, 0, 0.84) : v3.set(1e4, 0, 1); });
+    const cu = water.u.cols.value; cu.forEach((v3, i) => { const c = cols[i]; c && c.on ? v3.set(c.x, 0, 0.84) : v3.set(1e4, 0, 1); }); { let i = 0; for (const g of boss.gates) if (g.i === 1 && g.t >= 0) { while (i < 8 && cu[i].x < 9e3) i++; if (i < 8) cu[i].set(g.x, 0, 0.4); } }
     grade.uniforms.flash.value = S.mode === 'dead' && !calm && !S.wet ? Math.max(0, 0.22 - S.deadT) * 1.2 : 0;
     if (T.skip) return;
     renderer.info.reset(); water.reflect(renderer, scene, camera); composer.render(dt);
@@ -151,8 +157,8 @@ async function boot() {
   const loop = now => { requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const raw = (now - last) / 1000; last = now; advance(Math.min(0.05, raw));
     // drop or raise resolution until frames arrive on time
     if (raw < 0.2 && ++seen > 30) { sum += raw; if (++slowN === 50) { const avg = sum / 50; if (avg > 0.0215 && scale > 0.75) { scale = Math.max(0.75, scale * 0.84); resize(); seen = 0; } slowN = 0; sum = 0; } } };
-  await step(0, 1, 0.95); renderer.compile(scene, camera); advance(0.016); await step(0, 1, 1); show('menu');
-  if (T.manual) Object.assign(window, { __g: { S, advance, press, renderer, cols, bird, resize, camera, crash, shop, board } }); else requestAnimationFrame(t => { last = t; loop(t); });
+  await step(0, 1, 0.95); boss.warm(true); renderer.compile(scene, camera); camera.lookAt(0, 5, 0); water.reflect(renderer, scene, camera); composer.render(0.016); boss.warm(false); advance(0.016); await step(0, 1, 1); show('menu');
+  if (T.manual) Object.assign(window, { __g: { S, advance, press, renderer, cols, bird, resize, camera, crash, shop, board, boss } }); else requestAnimationFrame(t => { last = t; loop(t); });
 }
 
 boot().catch(e => { console.error(e); $('load').textContent = 'This needs WebGL 2. Please try a newer browser, or turn on hardware acceleration.'; });

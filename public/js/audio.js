@@ -31,6 +31,15 @@ export class Sound {
     this.hiss(380, 190, 0.13, 0.55, 0.9); this.hiss(1500, 600, 0.07, 0.10, 0.7, 0.02); this.hiss(320, 170, 0.11, 0.26, 0.9, 0.15); }
   call() { this.tone(5200, 6300, 0.09, 0.07); this.tone(5500, 6500, 0.11, 0.08, 0.16); this.tone(5000, 6100, 0.08, 0.05, 0.32); }
   pass(n, clean) { const s = [0, 2, 4, 7, 9][n % 5], f = 587 * 2 ** (s / 12); this.tone(f, f * 0.998, 0.55, 0.13); this.tone(f * 2.76, f * 2.75, 0.20, 0.035); if (clean) this.tone(f * 1.5, f * 1.498, 0.8, 0.055, 0.09); }
+  // Boss voices, all synthesised: a hen, a squeaky toy and a croaking toucan.
+  boss(kind, what) {
+    const big = what === 'in' || what === 'down', n = what === 'in' ? 4 : what === 'down' ? 5 : what === 'hurt' ? 2 : 1;
+    if (kind === 'hen') { for (let i = 0; i < n; i++) { const last = big && i === n - 1, f = (last ? 620 : 380) * (what === 'down' ? 1 - i * 0.1 : 1), at = i * 0.15; this.tone(f, f * (last ? 1.5 : 1.25), last ? 0.34 : 0.09, 0.15, at, 'sawtooth'); this.hiss(1300, 900, last ? 0.3 : 0.08, 0.12, 3, at); } }
+    if (kind === 'duck') for (let i = 0; i < n; i++) { const d = big ? 0.24 : 0.13; this.tone(310, 720, d * 0.55, 0.2, i * d * 1.3, 'triangle'); this.tone(700, what === 'down' ? 180 : 340, d * 0.6, 0.17, i * d * 1.3 + d * 0.5, 'triangle'); }
+    if (kind === 'toucan') for (let i = 0; i < n * 2; i++) { const f = what === 'down' ? 520 - i * 38 : 300 + (i % 2) * 90; this.tone(f, f * 0.72, 0.1, 0.15, i * 0.11, 'sawtooth'); this.hiss(1000, 700, 0.08, 0.16, 5, i * 0.11); }
+    if (what === 'throw') this.hiss(kind === 'duck' ? 300 : 500, kind === 'duck' ? 2400 : 1300, 0.45, 0.22, 0.6);
+  }
+  win() { [74, 78, 81, 86, 90].forEach((m, i) => { const f = 440 * 2 ** ((m - 69) / 12); this.tone(f, f * 0.999, i === 4 ? 1.3 : 0.45, 0.12, 0.12 + i * 0.11, 'triangle'); this.tone(f * 2, f * 1.998, 0.4, 0.04, 0.12 + i * 0.11); }); }
   hit() { this.tone(150, 46, 0.2, 0.7, 0, 'sine', false); this.hiss(900, 260, 0.12, 0.7, 0.6); this.hiss(3400, 1500, 0.35, 0.07, 0.7, 0.05); }
   splash() { this.hiss(900, 380, 0.6, 0.75, 0.4); this.hiss(4200, 1900, 0.45, 0.20, 0.5, 0.02, 'highpass'); for (let i = 0; i < 6; i++) this.tone(500 + Math.random() * 500, 900 + Math.random() * 900, 0.06, 0.05, 0.25 + Math.random() * 0.6, 'sine', false); }
 }
