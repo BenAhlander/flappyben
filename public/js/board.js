@@ -44,17 +44,27 @@ export class Board {
   record(score, flyer) {
     if (score < 1) return; const k = keyOf(this.name), old = this.local[k];
     if (!old || score > old.score) { this.local[k] = { name: this.name, score, flyer, saved: false }; if (API) { const row = this.local[k]; Promise.resolve(this.run).then(id => { row.run = id; write('halcyon.board', this.local); this.sync(); }); } write('halcyon.board', this.local); }
+    else { const r = this.shared.find(r => r.key === k); if (r && !r.flyer) this.fill(k, this.name, score, flyer, r.score); } // an older score with no character yet: playing again under that name gives it one
     this.sync();
   }
+  // Scores saved before characters were recorded. This device knows it set one when its own score matches the board's.
+  async fill(k, name, score, flyer, best) {
+    try {
+      if (API) this.take((await (score === best ? this.ask('/flyer', { name, score, flyer, owner: this.owner }) : this.ask('/score', { run: await this.run, name, score, flyer, owner: this.owner }))).top);
+      else if (this.db && this.canWrite) { const ref = this.db.doc('scores/' + k), now = await ref.get(), d = now.exists && now.data(); if (d && !d.flyer) await ref.set({ ...d, flyer, owner: this.owner }); }
+      this.render();
+    } catch {}
+  }
+  async fillOld() { for (const r of [...this.shared]) { const mine = this.local[r.key]; if (!r.flyer && mine && mine.score === r.score) await this.fill(r.key, mine.name, r.score, mine.flyer ||= recipe(this.flyer()), r.score); } write('halcyon.board', this.local); }
   async connect() {
-    if (API) { this.canWrite = true; await this.refresh(); this.sync(); return; }
+    if (API) { this.canWrite = true; await this.refresh(); await this.sync(); this.fillOld(); return; }
     const slow = setTimeout(() => { if (this.state === 'connecting') { this.state = 'offline'; this.render(); } }, 10000);
     try {
       const db = await window.claude?.use?.('db'); if (!db) { this.state = 'offline'; clearTimeout(slow); return this.render(); }
       this.db = db; const user = await window.claude.use('user'), can = user ? await user.can('data.write') : null; this.canWrite = can !== false;
       db.collection('scores').orderBy('score', 'desc').limit(TOP).onSnapshot(s => {
         this.shared = s.docs.map(d => ({ key: d.id, ...d.data() })).filter(r => typeof r.name === 'string' && Number.isFinite(r.score)).map(r => ({ key: r.key, name: cleanName(r.name) || 'Unnamed', score: Math.floor(r.score), flyer: r.flyer }));
-        if (!s.metadata.fromCache) { clearTimeout(slow); this.state = 'live'; } this.render();
+        if (!s.metadata.fromCache) { clearTimeout(slow); this.state = 'live'; if (!this.filled) { this.filled = true; this.sync().then(() => this.fillOld()); } } this.render();
       }, () => { clearTimeout(slow); this.state = 'offline'; this.render(); });
       this.sync();
     } catch { clearTimeout(slow); this.state = 'offline'; this.render(); }
@@ -86,10 +96,10 @@ export class Board {
     if (mine && !top.some(r => r.key === me)) top.push({ ...mine, rank: '' });
     return top;
   }
-  // The flyer that set the score, or the name's first letter for scores saved before flyers were recorded.
+  // The flyer that set the score. Older scores with none recorded show the kingfisher everyone starts with.
   picture(r) {
-    const s = document.createElement('span'); s.className = 'p'; if (!r.flyer || typeof r.flyer !== 'object') { s.textContent = [...r.name][0].toUpperCase(); s.ariaHidden = 'true'; return s; }
-    this.pics.get(r.flyer).then(u => { if (!u) { s.textContent = [...r.name][0].toUpperCase(); return; } const i = new Image(); i.alt = rideName(r.flyer); i.src = u; s.append(i); }); return s;
+    const s = document.createElement('span'); s.className = 'p'; const f = r.flyer && typeof r.flyer === 'object' ? r.flyer : recipe(null);
+    this.pics.get(f).then(u => { if (!u) { s.textContent = [...r.name][0].toUpperCase(); return; } const i = new Image(); i.alt = rideName(f); i.src = u; s.append(i); }); return s;
   }
   render() {
     const all = this.rows(), me = this.name ? keyOf(this.name) : '', rank = all.findIndex(r => r.key === me);

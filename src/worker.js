@@ -2,6 +2,7 @@
 //   GET  /api/top    -> { top: [{ name, score, flyer }] }            ten best, one row per username
 //   POST /api/run    -> { run }                               call when a run begins
 //   POST /api/faceoff { owner } -> { top }                    removes the face from that device's scores
+//   POST /api/flyer  { name, score, flyer, owner } -> { top }   adds a character to a score that has none
 //   POST /api/score  { run, name, score, flyer, owner } -> { top }          call when it ends
 import { DurableObject } from 'cloudflare:workers';
 
@@ -26,9 +27,9 @@ export default {
     const board = env.BOARD.get(env.BOARD.idFromName('main')), route = req.method + ' ' + url.pathname.slice(4);
     try {
       if (route === 'GET /top') return json({ top: await board.top() });
-      if (!['POST /run', 'POST /score', 'POST /faceoff'].includes(route)) return json({ error: 'not found' }, 404);
+      if (!['POST /run', 'POST /score', 'POST /faceoff', 'POST /flyer'].includes(route)) return json({ error: 'not found' }, 404);
       if (+(req.headers.get('content-length') || 0) > 16000) return json({ error: 'too large' }, 413);
-      const ip = req.headers.get('cf-connecting-ip') || 'local', r = route === 'POST /run' ? await board.begin(ip) : route === 'POST /faceoff' ? await board.faceOff(ip, await req.json().catch(() => null)) : await board.submit(ip, await req.json().catch(() => null));
+      const ip = req.headers.get('cf-connecting-ip') || 'local', r = route === 'POST /run' ? await board.begin(ip) : route === 'POST /faceoff' ? await board.faceOff(ip, await req.json().catch(() => null)) : route === 'POST /flyer' ? await board.addFlyer(ip, await req.json().catch(() => null)) : await board.submit(ip, await req.json().catch(() => null));
       return json(r.body, r.status);
     } catch (e) { console.error(e); return json({ error: 'unavailable' }, 503); }
   },
@@ -54,13 +55,19 @@ export class Leaderboard extends DurableObject {
     if (this.busy(ip)) return { status: 429, body: { error: 'slow down' } }; const owner = ownerOf(b?.owner); if (!owner) return { status: 400, body: { error: 'bad owner' } };
     this.sql.exec("UPDATE scores SET flyer = json_remove(flyer, '$.face') WHERE owner = ? AND flyer IS NOT NULL", owner); return { status: 200, body: { top: this.top() } };
   }
+  // Scores set before characters were saved. Only fills an empty one, and only for someone who knows the exact score.
+  addFlyer(ip, b) {
+    if (this.busy(ip)) return { status: 429, body: { error: 'slow down' } }; const name = clean(b?.name), flyer = flyerOf(b?.flyer); if (!name || !flyer || !Number.isInteger(b.score)) return { status: 400, body: { error: 'bad flyer' } };
+    this.sql.exec('UPDATE scores SET flyer = ?, owner = ? WHERE key = ? AND score = ? AND flyer IS NULL', flyer, ownerOf(b.owner), name.toLowerCase(), b.score); return { status: 200, body: { top: this.top() } };
+  }
   submit(ip, b) {
     if (this.busy(ip)) return { status: 429, body: { error: 'slow down' } };
     const name = clean(b?.name), score = b?.score; if (!name || !Number.isInteger(score) || score < 1 || score > 100000 || typeof b.run !== 'string') return { status: 400, body: { error: 'bad score' } };
     const run = this.sql.exec('SELECT began FROM runs WHERE id = ?', b.run).toArray()[0]; if (!run) return { status: 409, body: { error: 'unknown run' } };
     const now = Date.now(); if ((now - run.began) / 1000 < score * SECONDS_PER_PILLAR) return { status: 409, body: { error: 'too fast' } };
     this.sql.exec('DELETE FROM runs WHERE id = ?', b.run); // each run counts once
-    this.sql.exec('INSERT INTO scores (key, name, score, at, flyer, owner) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (key) DO UPDATE SET name = ?2, score = ?3, at = ?4, flyer = ?5, owner = ?6 WHERE ?3 > score', name.toLowerCase(), name, score, now, flyerOf(b.flyer), ownerOf(b.owner));
+    this.sql.exec('INSERT INTO scores (key, name, score, at, flyer, owner) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (key) DO UPDATE SET name = ?2, score = ?3, at = ?4, flyer = COALESCE(?5, flyer), owner = ?6 WHERE ?3 > score', name.toLowerCase(), name, score, now, flyerOf(b.flyer), ownerOf(b.owner));
+    this.sql.exec('UPDATE scores SET flyer = ?, owner = ? WHERE key = ? AND flyer IS NULL', flyerOf(b.flyer), ownerOf(b.owner), name.toLowerCase()); // an older score gets its character on the next run
     return { status: 200, body: { top: this.top() } };
   }
 }
