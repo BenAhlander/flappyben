@@ -1,4 +1,5 @@
-// The creator screen, and the selfie fitter. Photos are kept in this browser only and never uploaded.
+// The creator screen, and the selfie fitter. The full photo never leaves this browser. A small thumbnail of the
+// fitted face goes out with a high score, and only for selfies saved after the notice below was shown.
 import { RIDES, HATS, TRAILS, fresh, tidy } from './flyer.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const load = k => { try { return localStorage.getItem(k); } catch { return null; } }, save = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
@@ -6,6 +7,7 @@ export function savedFlyer() { try { return tidy(JSON.parse(load('halcyon.flyer'
 export const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 export async function savedFace() { const s = load('halcyon.face'); if (!s?.startsWith('data:image/')) return null; try { return await loadImage(s); } catch { return null; } }
 
+const NOTICE = 'Your face will show on the public leaderboard when you set a high score.';
 const PAINT = ['#1690b8', '#2c4fd0', '#7a3fc4', '#e0418a', '#f0667e', '#d3261f', '#f08a1c', '#ffc91f', '#6fbf3a', '#1f8f6a', '#7a4a22', '#f3ecdf', '#8d9aa6', '#15181f'];
 const TABS = { ride: 'Flyer', shape: 'Shape', paint: 'Paint', fun: 'Extras', you: 'You' };
 
@@ -15,7 +17,7 @@ export class Shop {
     this.change = (p, now = true) => { Object.assign(this.cfg, p); save('halcyon.flyer', JSON.stringify(this.cfg)); clearTimeout(wait); wait = setTimeout(() => onChange(this.cfg, this.face), now ? 0 : 90); };
     for (const [k, t] of Object.entries(TABS)) { const b = el('button', '', t); b.dataset.k = k; b.onclick = () => { this.tab = k; this.draw(); }; $('tabs').append(b); }
     $('surprise').onclick = () => { const R = a => a[Math.random() * a.length | 0], f = (a, b) => a + Math.random() * (b - a), ride = R(Object.keys(RIDES).filter(r => r !== this.cfg.ride)); this.change({ ride, a: R(PAINT), b: R(PAINT), c: R(PAINT), size: f(0.85, 1.3), nose: f(0.7, 1.7), wing: f(0.8, 1.3), hat: R(Object.keys(HATS)), eyes: Math.random() < 0.45, trail: R(Object.keys(TRAILS)), rider: !!this.face || Math.random() < 0.5 }); this.draw(); };
-    $('done').onclick = onClose; this.fitter();
+    $('facenote').textContent = NOTICE; this.thumb = face && load('halcyon.faceok') ? this.shrink(face) : null; $('done').onclick = onClose; this.fitter();
   }
   draw() {
     for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.k === this.tab));
@@ -28,9 +30,9 @@ export class Shop {
     if (this.tab === 'you') {
       const d = el('div', 'chips'), add = (t, f) => { const b = el('button', '', t); b.onclick = f; d.append(b); return b; };
       add(this.face ? 'Take a new selfie' : 'Take a selfie', () => this.camera()).className = 'go'; add('Choose a photo', () => $('pick').click());
-      if (this.face) add('Remove my photo', () => { this.face = null; save('halcyon.face', null); this.change({}); this.draw(); });
+      if (this.face) add('Remove my photo', () => { this.face = this.thumb = null; save('halcyon.face', null); save('halcyon.faceok', null); this.onRemove?.(); this.change({}); this.draw(); });
       p.append(d); if (!craft || !this.face) p.append(chips(craft ? { false: 'No pilot', true: 'Cartoon pilot' } : { false: 'No rider', true: this.face ? 'Ride along' : 'Cartoon rider' }, c.rider, k => this.change({ rider: k === 'true' })));
-      p.append(el('p', '', craft ? 'Your face becomes the pilot. The photo stays on this device and is never uploaded.' : 'Your face goes on a tiny rider. The photo stays on this device and is never uploaded.'));
+      p.append(el('p', '', this.face && !this.thumb ? 'This selfie is only on this device. Take or choose it again to show it on the leaderboard. New selfies appear there publicly when you set a high score.' : NOTICE + (this.face ? ' Removing your photo takes it off the leaderboard too.' : '')));
     }
   }
   // ---- selfie: live camera where it is allowed, otherwise the phone's own camera or a photo ----
@@ -58,6 +60,7 @@ export class Shop {
   show() { $('zoom').value = this.view.z; $('shutter').hidden = !this.live; $('usephoto').hidden = this.live; $('fittip').textContent = this.live ? 'Camera is on. Fill the oval with your face.' : 'Drag and zoom until your face fills the oval.'; $('fit').hidden = false; }
   stop() { this.live = false; this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; }
   shut() { this.stop(); this.src = null; $('fit').hidden = true; }
-  async use() { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage($('crop'), 90, 50, 300, 380, 0, 0, 256, 256); const d = c.toDataURL('image/jpeg', 0.9); this.shut(); this.face = await loadImage(d); save('halcyon.face', d); this.change({ rider: true }); this.draw(); }
+  shrink(img) { const c = document.createElement('canvas'); c.width = c.height = 96; c.getContext('2d').drawImage(img, 0, 0, 96, 96); return c.toDataURL('image/jpeg', 0.8); }
+  async use() { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage($('crop'), 90, 50, 300, 380, 0, 0, 256, 256); const d = c.toDataURL('image/jpeg', 0.9); this.shut(); this.face = await loadImage(d); save('halcyon.face', d); save('halcyon.faceok', '1'); this.thumb = this.shrink(this.face); this.change({ rider: true }); this.draw(); }
   get busy() { return !$('fit').hidden; }
 }

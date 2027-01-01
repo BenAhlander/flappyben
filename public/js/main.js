@@ -10,6 +10,7 @@ import { Debris, contourTexture } from './bird.js';
 import { Flyer } from './flyer.js';
 import { Shop, savedFlyer, savedFace } from './shop.js';
 import { Board } from './board.js';
+import { Portraits } from './portrait.js';
 import { Sound } from './audio.js';
 import { fbm, smooth, mix } from './noise.js';
 
@@ -72,7 +73,8 @@ async function boot() {
   const clearCols = () => { for (const c of cols) { c.on = false; [...c.lo, ...c.hi].forEach(g => g.visible = false); } };
 
   // ---- state ----
-  const board = new Board(), snd = new Sound(), S = { mode: 'menu', x: 0, y: 4.9, px: 0, py: 4.9, vy: 0, held: false, lift: 0, mom: 0, lead: 0, n: 0, best: store.get(), pitch: 0, roll: 0, slow: 0, deadT: 0, hero: 1, shake: 0, wet: false, t: 0, spin: 0 };
+  const pics = new Portraits(renderer, sky.envMap), board = new Board(pics, () => ({ ...bird.cfg, face: bird.rider && shop.thumb })), snd = new Sound(), S = { mode: 'menu', x: 0, y: 4.9, px: 0, py: 4.9, vy: 0, held: false, lift: 0, mom: 0, lead: 0, n: 0, best: store.get(), pitch: 0, roll: 0, slow: 0, deadT: 0, hero: 1, shake: 0, wet: false, t: 0, spin: 0 };
+  pics.allowed = () => S.mode !== 'play' && S.mode !== 'dead';
   const show = m => { document.body.dataset.mode = m; };
   const setScore = () => { $('score').textContent = S.n; };
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) { $('go').textContent = 'Click or press space to fly, hold to glide'; $('again').textContent = 'Click or press space to fly again'; }
@@ -80,6 +82,7 @@ async function boot() {
   const soundLabel = () => { $('mute').textContent = ['Music on', 'Effects only', 'Sound off'][snd.mode]; };
   try { snd.mode = +localStorage.getItem('halcyon.sound') % 3 || 0; } catch {} soundLabel();
   const shop = new Shop(mine, bird.face, (c, f) => { bird.build(c, f); debris.paint(bird.colors); bird.flap(); snd.flap(bird.sound); }, () => { S.mode = 'menu'; show('menu'); });
+  shop.onRemove = () => board.removeFace();
   $('create').addEventListener('click', () => { snd.start(); if (S.mode === 'over') { clearCols(); debris.clear(); bird.reset(); S.y = S.py = 4.9; S.pitch = 0; S.wet = false; snd.music?.dip(false); } S.mode = 'shop'; shop.draw(); show('shop'); $('create').blur(); });
   function begin() { bird.reset(); board.clearPending(); board.start(); clearCols(); debris.clear(); count = 0; lastMid = 4.8; nextX = S.x + 9.5; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: 0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0 }); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
   function flap() { S.vy = Math.max(S.vy, FLAP * 0.72); S.lift = 0.06; // answers at once, then swells
@@ -149,7 +152,7 @@ async function boot() {
     // drop or raise resolution until frames arrive on time
     if (raw < 0.2 && ++seen > 30) { sum += raw; if (++slowN === 50) { const avg = sum / 50; if (avg > 0.0215 && scale > 0.75) { scale = Math.max(0.75, scale * 0.84); resize(); seen = 0; } slowN = 0; sum = 0; } } };
   await step(0, 1, 0.95); renderer.compile(scene, camera); advance(0.016); await step(0, 1, 1); show('menu');
-  if (T.manual) Object.assign(window, { __g: { S, advance, press, renderer, cols, bird, resize, camera, crash, shop } }); else requestAnimationFrame(t => { last = t; loop(t); });
+  if (T.manual) Object.assign(window, { __g: { S, advance, press, renderer, cols, bird, resize, camera, crash, shop, board } }); else requestAnimationFrame(t => { last = t; loop(t); });
 }
 
 boot().catch(e => { console.error(e); $('load').textContent = 'This needs WebGL 2. Please try a newer browser, or turn on hardware acceleration.'; });
