@@ -6,7 +6,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { bakeSky, shared, SUN, SUN_COLOR, HAZE } from './sky.js';
 import { Water } from './water.js';
 import { buildRocks } from './rock.js';
-import { Bird, Debris } from './bird.js';
+import { Debris, contourTexture } from './bird.js';
+import { Flyer } from './flyer.js';
+import { Shop, savedFlyer, savedFace } from './shop.js';
 import { Board } from './board.js';
 import { Sound } from './audio.js';
 import { fbm, smooth, mix } from './noise.js';
@@ -31,7 +33,7 @@ async function boot() {
   const scene = new THREE.Scene(); scene.environment = sky.envMap; scene.environmentIntensity = 0.85; scene.add(sky.dome);
   const rocks = await buildRocks(t => step(0.45, 0.85, t)); scene.add(rocks.group);
   const water = new Water(); scene.add(water.mesh); await step(0, 1, 0.9);
-  const bird = new Bird(), debris = new Debris(bird.maps.contour); scene.add(bird.group, debris.f, debris.d);
+  const mine = savedFlyer(), bird = new Flyer(scene, mine, await savedFace()), debris = new Debris(contourTexture()); debris.paint(bird.colors); scene.add(debris.f, debris.d);
   const sun = new THREE.DirectionalLight(SUN_COLOR, 4.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);
 
   // drifting mist just above the water
@@ -77,23 +79,25 @@ async function boot() {
   $('best0').textContent = S.best ? `Best ${S.best}` : '';
   const soundLabel = () => { $('mute').textContent = ['Music on', 'Effects only', 'Sound off'][snd.mode]; };
   try { snd.mode = +localStorage.getItem('halcyon.sound') % 3 || 0; } catch {} soundLabel();
-  function begin() { board.clearPending(); board.start(); clearCols(); debris.clear(); count = 0; lastMid = 4.8; nextX = S.x + 9.5; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: 0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0 }); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); snd.call(); flap(); }
+  const shop = new Shop(mine, bird.face, (c, f) => { bird.build(c, f); debris.paint(bird.colors); bird.flap(); snd.flap(bird.sound); }, () => { S.mode = 'menu'; show('menu'); });
+  $('create').addEventListener('click', () => { snd.start(); if (S.mode === 'over') { clearCols(); debris.clear(); bird.reset(); S.y = S.py = 4.9; S.pitch = 0; S.wet = false; snd.music?.dip(false); } S.mode = 'shop'; shop.draw(); show('shop'); $('create').blur(); });
+  function begin() { bird.reset(); board.clearPending(); board.start(); clearCols(); debris.clear(); count = 0; lastMid = 4.8; nextX = S.x + 9.5; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: 0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0 }); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
   function flap() { S.vy = Math.max(S.vy, FLAP * 0.72); S.lift = 0.06; // answers at once, then swells
-    bird.flap(); snd.flap(); if (S.y < 1.5) water.ripple(S.x, 0.1, 0.35); }
+    bird.flap(); snd.flap(bird.sound); if (S.y < 1.5) water.ripple(S.x, 0.1, 0.35); }
   function press() { snd.start(); if (S.mode === 'menu') begin(); else if (S.mode === 'play') flap(); else if (S.mode === 'over' && S.deadT > 0.9) { S.y = 4.9; S.pitch = 0; begin(); } }
-  function crash(splash) { S.mode = 'dead'; S.held = false; snd.air(0); snd.music?.dip(true); snd.layer(0); S.deadT = 0; S.shake = calm ? 0 : 1; S.slow = splash ? 0 : 0.22; if (!splash) { debris.burst(bird.group.position, 22, 0.5); snd.hit(); S.vy = 2.2; S.spin = -5; } const rec = S.n > S.best; if (rec) { S.best = S.n; store.set(S.best); } $('final').textContent = S.n; $('word').textContent = S.n === 1 ? 'pillar cleared' : 'pillars cleared'; $('best').textContent = rec ? 'New best' : `Best ${S.best}`; board.finish(S.n); show('dead'); }
+  function crash(splash) { S.mode = 'dead'; S.held = false; snd.air(0); snd.music?.dip(true); snd.layer(0); S.deadT = 0; S.shake = calm ? 0 : 1; S.slow = splash ? 0 : 0.22; if (!splash) { debris.burst(bird.group.position, 22, 0.5); snd.hit(); bird.eject(2); S.vy = 2.2; S.spin = -5; } const rec = S.n > S.best; if (rec) { S.best = S.n; store.set(S.best); } $('final').textContent = S.n; $('word').textContent = S.n === 1 ? 'pillar cleared' : 'pillars cleared'; $('best').textContent = rec ? 'New best' : `Best ${S.best}`; board.finish(S.n); show('dead'); }
   const hits = (x, y, r) => { for (const c of cols) { if (!c.on || Math.abs(c.x - x) > 2.2) continue; for (const [v, base, d] of [[rocks.lower[c.il], c.yl, -1], [rocks.upper[c.ih], c.yh, 1]]) for (let dy = -r; dy <= r; dy += 0.05) { const t = (y + dy - base) * d; if (t < 0) continue; const p = v.prof[Math.min(v.prof.length - 1, t / v.step | 0)], e = Math.sqrt(r * r - dy * dy); if (x + e > c.x + p[0] + 0.05 && x - e < c.x + p[1] - 0.05) return true; } } return false; };
 
   addEventListener('pointerdown', e => { if (board.isOpen) { if (e.target.id === 'board') board.toggle(false); return; }
-    if (e.target.closest('button,form')) return; if (document.activeElement === $('name')) { e.preventDefault(); $('name').blur(); return; } // first tap outside only finishes typing
+    if (S.mode === 'shop' || e.target.closest('button,form')) return; if (document.activeElement === $('name')) { e.preventDefault(); $('name').blur(); return; } // first tap outside only finishes typing
     if (e.isPrimary) { S.held = true; press(); } });
-  addEventListener('keydown', e => { if (board.isOpen) { if (e.key === 'Escape') board.toggle(false); return; } if (e.repeat || e.target.closest?.('button,input')) return; if ([' ', 'ArrowUp', 'w', 'W', 'Enter'].includes(e.key)) { e.preventDefault(); S.held = true; press(); } if (e.key === 'm' && S.mode !== 'play') $('mute').click(); });
+  addEventListener('keydown', e => { if (board.isOpen) { if (e.key === 'Escape') board.toggle(false); return; } if (S.mode === 'shop') { if (e.key === 'Escape') shop.busy ? shop.shut() : $('done').click(); return; } if (e.repeat || e.target.closest?.('button,input')) return; if ([' ', 'ArrowUp', 'w', 'W', 'Enter'].includes(e.key)) { e.preventDefault(); S.held = true; press(); } if (e.key === 'm' && S.mode !== 'play') $('mute').click(); });
   for (const n of ['pointerup', 'pointercancel', 'keyup', 'blur']) addEventListener(n, () => { S.held = false; });
   $('mute').addEventListener('click', () => { snd.setMode((snd.mode + 1) % 3); soundLabel(); try { localStorage.setItem('halcyon.sound', snd.mode); } catch {} $('mute').blur(); });
 
   function tick(dt) { // fixed step
     S.px = S.x; S.py = S.y;
-    if (S.mode === 'menu') { S.x += 3.0 * dt; S.y = 4.9 + Math.sin(S.t * 1.5) * 0.16; S.vy = Math.cos(S.t * 1.5) * 0.24; if (Math.sin(S.t * 1.5) < -0.3 && bird.energy < 0.25) bird.flap(); return; }
+    if (S.mode === 'menu' || S.mode === 'shop') { S.x += 3.0 * dt; S.y = 4.9 + Math.sin(S.t * 1.5) * 0.16; S.vy = Math.cos(S.t * 1.5) * 0.24; if (Math.sin(S.t * 1.5) < -0.3 && bird.energy < 0.25) bird.flap(); return; }
     if (S.mode === 'over') return;
     const play = S.mode === 'play', v0 = S.vy;
     if (S.lift > 0) { S.lift -= dt; S.vy += FLAP * 0.28 / 0.06 * dt; }
@@ -124,10 +128,11 @@ async function boot() {
     for (const q of mist.children) { q.position.x -= dt * 0.25; if (q.position.x < S.x - 40) q.position.x += q.userData.span; }
 
     // camera: close hero shot on the title, then a smooth pull back to the playing view
-    const portrait = smooth(1.15, 0.6, camera.aspect), target = S.mode === 'menu' ? 1 : 0; S.hero = mix(S.hero, target, 1 - Math.exp(-dt * 3.2)); const h = smooth(0, 1, S.hero), D = 17.6, ahead = mix(2.6, 1.35, portrait);
+    const portrait = smooth(1.15, 0.6, camera.aspect), target = S.mode === 'menu' || S.mode === 'shop' ? 1 : 0; S.hero = mix(S.hero, target, 1 - Math.exp(-dt * 3.2)); const h = smooth(0, 1, S.hero), D = 17.6, ahead = mix(2.6, 1.35, portrait);
     camY = mix(camY, (S.y - 4.6) * 0.06, 1 - Math.exp(-dt * 2)); const sh = (S.shake = Math.max(0, S.shake - dt * 2.4)) ** 2 * 0.12;
     pB.set(S.x + ahead - 1.7, 4.35 + camY, D); S.lead = mix(S.lead, S.mode === 'play' ? S.mom * 2.6 : 0, 1 - Math.exp(-dt * 1.6)); pB.x += S.lead; pB.z += S.lead * 1.2; lB.set(S.x + ahead + S.lead, 4.15 + camY * 0.6, 0);
-    const hd = mix(3.0, 4.3, portrait); pA.set(S.x + hd * 0.44, S.y + 0.42, hd * 0.9); lA.set(S.x + mix(-0.55, 0.08, portrait), S.y - mix(0.02, 0.06, portrait), 0);
+    S.shop = mix(S.shop || 0, S.mode === 'shop' ? 1 : 0, 1 - Math.exp(-dt * 5)); const sp = S.shop, hd = mix(mix(3.4, 4.3, portrait), mix(3.1, 4.1, portrait), sp), az = mix(0.455, 0.35 + Math.sin(S.t * 0.35) * 0.32, sp);
+    pA.set(S.x + Math.sin(az) * hd, S.y + 0.42, Math.cos(az) * hd); lA.set(S.x + mix(mix(-1.0, 0.08, portrait), mix(0.62, 0, portrait), sp), S.y - mix(mix(0.02, 0.06, portrait), mix(-0.1, 0.52, portrait), sp), 0);
     camera.position.lerpVectors(pB, pA, h); look.lerpVectors(lB, lA, h); camera.position.x += Math.sin(S.t * 91) * sh; camera.position.y += Math.sin(S.t * 77) * sh; camera.lookAt(look); camera.updateMatrixWorld();
 
     sun.target.position.set(S.x + 2, 4.5, 0); sun.position.copy(sun.target.position).addScaledVector(SUN, 25); water.mesh.position.x = Math.round(S.x);
@@ -144,7 +149,7 @@ async function boot() {
     // drop or raise resolution until frames arrive on time
     if (raw < 0.2 && ++seen > 30) { sum += raw; if (++slowN === 50) { const avg = sum / 50; if (avg > 0.0215 && scale > 0.75) { scale = Math.max(0.75, scale * 0.84); resize(); seen = 0; } slowN = 0; sum = 0; } } };
   await step(0, 1, 0.95); renderer.compile(scene, camera); advance(0.016); await step(0, 1, 1); show('menu');
-  if (T.manual) Object.assign(window, { __g: { S, advance, press, renderer, cols, bird, resize, camera, crash } }); else requestAnimationFrame(t => { last = t; loop(t); });
+  if (T.manual) Object.assign(window, { __g: { S, advance, press, renderer, cols, bird, resize, camera, crash, shop } }); else requestAnimationFrame(t => { last = t; loop(t); });
 }
 
 boot().catch(e => { console.error(e); $('load').textContent = 'This needs WebGL 2. Please try a newer browser, or turn on hardware acceleration.'; });

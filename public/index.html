@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Flappy Ben</title>
-<meta name="description" content="Flappy Ben is a realistic 3D one-tap flying game made with three.js. You tap to beat the wings of a detailed, feathered kingfisher and steer it between broken limestone pillars above a misty lagoon at sunrise. It counts pillars cleared, keeps your best score, lets you hold to glide, and has calm generative music and a leaderboard where you play under any typed username. A side-scrolling arcade flyer for phone or desktop.">
+<meta name="description" content="Flappy Ben is a realistic 3D one-tap flying game made with three.js. You build your own flyer, from feathered birds to a paper plane or jet, put your selfie on its rider or pilot, and tap to steer it between broken limestone pillars above a misty lagoon at sunrise. It counts pillars cleared, keeps your best score, lets you hold to glide, and has calm generative music and a leaderboard where you play under any typed username. A side-scrolling arcade flyer for phone or desktop.">
 <meta name="halcyon-api" content="/api">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@500;600&display=swap">
@@ -31,6 +31,22 @@ h1{font-size:clamp(50px,15.5vw,104px);margin-top:11vh}
 #nameform label{font-size:15px;font-weight:600}
 #name{box-sizing:border-box;width:100%;height:46px;border:1px solid rgba(255,255,255,.55);border-radius:23px;background:rgba(9,30,38,.5);color:#fff;font:600 17px Figtree,system-ui,sans-serif;text-align:center;padding:0 16px;-webkit-user-select:text;user-select:text;touch-action:manipulation}
 #name::placeholder{color:rgba(255,255,255,.75)}#name:focus{outline:2px solid #fff;outline-offset:2px}
+#create{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12vh + 132px);min-height:46px;padding:0 22px;border:0;border-radius:23px;background:#ffc98f;color:#14262c;font:600 17px Figtree,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body:not([data-mode=menu]):not([data-mode=over]) #create{visibility:hidden}
+[data-mode=over] #create{bottom:12px;min-height:44px;font-size:14px;padding:0 14px}[data-mode=shop] .pill,[data-mode=shop] #nameform{visibility:hidden}
+#shop{position:fixed;left:0;right:0;bottom:0;height:min(47vh,400px);display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;box-sizing:border-box;background:#0e2c35;border-radius:20px 20px 0 0;transform:translateY(105%);visibility:hidden;transition:transform .35s,visibility .35s;touch-action:manipulation}
+[data-mode=shop] #shop{transform:none;visibility:visible}
+#tabs{display:flex;gap:4px}#tabs button{flex:1;min-height:44px;border:0;border-radius:12px;background:none;color:#cfe0e2;font:600 15px Figtree,system-ui,sans-serif;cursor:pointer;padding:0 4px}#tabs [aria-pressed=true]{background:#1d4a56;color:#fff}
+#pane{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:14px;padding:2px}#pane p{margin:0;font-size:15px;color:#cfe0e2}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button,#foot button,#fitbar button{min-height:44px;padding:0 15px;border:0;border-radius:22px;background:#1d4a56;color:#fff;font:600 15px Figtree,system-ui,sans-serif;cursor:pointer}.chips [aria-pressed=true],.chips .go,#done,#shutter,#usephoto{background:#ffc98f!important;color:#14262c!important}
+.slide{display:grid;grid-template-columns:96px 1fr;align-items:center;min-height:44px;font-weight:600}input[type=range]{width:100%;height:44px;accent-color:#ffc98f;margin:0;touch-action:none}
+.paint span{display:block;font-weight:600;font-size:15px;margin-bottom:4px}.dots{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;padding:4px}.dots button{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer}.dots [aria-pressed=true]{outline:3px solid #ffc98f;outline-offset:1px}.dots input{flex:none;width:44px;height:40px;padding:0;border:0;background:none}
+#foot{display:flex;gap:10px}#foot button{flex:1}
+#shop button:focus-visible,#create:focus-visible,#fit button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#fit{position:fixed;inset:0;z-index:6;background:#0a2129;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box}#fit[hidden],#fit [hidden]{display:none}#fit p{margin:0;text-align:center}
+#stage{position:relative;width:min(88vw,52vh,420px);aspect-ratio:1;border-radius:20px;overflow:hidden}#crop{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#fit input{width:min(88vw,420px)}#fitbar{display:flex;gap:10px}
+@media(min-width:800px) and (min-aspect-ratio:11/10){#shop{left:auto;right:16px;top:16px;bottom:16px;height:auto;max-height:640px;margin:auto 0;width:360px;border-radius:20px;transform:translateX(110%)}}
 ol{list-style:none;margin:0;padding:0;font-size:17px}li{display:flex;gap:12px;align-items:baseline;padding:7px 12px;border-radius:8px}li.me{background:rgba(255,201,143,.24);color:#ffdcb5}
 .r{width:1.8em;text-align:right;opacity:.8}.n{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r,.s{font-variant-numeric:tabular-nums}.s{font-weight:600}
 #top{width:min(300px,84vw);margin-top:18px}
@@ -39,7 +55,8 @@ ol{list-style:none;margin:0;padding:0;font-size:17px}li{display:flex;gap:12px;al
 #sheet h2{font:400 34px/1.05 Marcellus,Georgia,serif;margin:0 12px}#sheet p{margin:8px 12px 12px;font-size:15px}
 #full{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0}
 #close{margin-top:14px;min-height:46px;flex:none;border:0;border-radius:23px;background:#ffc98f;color:#14262c;font:600 17px Figtree,system-ui,sans-serif;cursor:pointer}
-@media(max-height:480px){h1{margin-top:5vh;font-size:56px}#menu .tap,#over .tap{bottom:14px;margin-bottom:14px}#over{padding-top:8px}#over .tap{margin:0}#nameform{bottom:48px}#nameform label{display:none}#final{font-size:54px}#word,#best{display:inline;font-size:15px}#top{margin-top:6px;font-size:15px}#top li{padding:3px 12px}#score{font-size:54px;margin-top:4vh}}
+@media(max-height:480px){h1{margin-top:5vh;font-size:56px}#menu .tap,#over .tap{bottom:14px;margin-bottom:14px}#over{padding-top:8px}#over .tap{margin:0}#nameform{bottom:48px}#create{bottom:102px;min-height:42px}#nameform label{display:none}#final{font-size:54px}#word,#best{display:inline;font-size:15px}#top{margin-top:6px;font-size:15px}#top li{padding:3px 12px}#score{font-size:54px;margin-top:4vh}}
+@media(max-height:480px) and (max-width:799px){#shop{height:66vh}}
 </style>
 </head>
 <body data-mode="load">
@@ -49,8 +66,12 @@ ol{list-style:none;margin:0;padding:0;font-size:17px}li{display:flex;gap:12px;al
 <div class="layer" id="hud"><div class="num" id="score">0</div></div>
 <div class="layer" id="over"><div class="num" id="final">0</div><p id="word">pillars cleared</p><p id="best"></p><ol id="top"></ol><p class="tap" id="again">Tap to fly again</p></div>
 <form id="nameform" autocomplete="off"><label id="namelabel" for="name">Username</label><input id="name" maxlength="16" placeholder="Type any username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></form>
+<button id="create">Create your flyer</button>
 <button class="pill" id="open">Leaderboard</button>
 <button class="pill" id="mute">Music on</button>
+<section id="shop" aria-label="Create your flyer"><div id="tabs"></div><div id="pane"></div><div id="foot"><button id="surprise">Surprise me</button><button id="done">Ready to fly</button></div></section>
+<input type="file" id="pick" accept="image/*" hidden><input type="file" id="snap" accept="image/*" capture="user" hidden>
+<div id="fit" role="dialog" aria-modal="true" aria-label="Fit your face" hidden><p id="fittip"></p><div id="stage"><canvas id="crop" width="480" height="480"></canvas><svg viewBox="0 0 480 480"><path fill="rgba(10,33,41,.62)" fill-rule="evenodd" d="M0 0H480V480H0ZM240 62C330 62 378 140 378 232S320 418 240 418S102 324 102 232S150 62 240 62Z"/><path fill="none" stroke="#ffc98f" stroke-width="4" d="M240 62C330 62 378 140 378 232S320 418 240 418S102 324 102 232S150 62 240 62Z"/></svg></div><input type="range" id="zoom" min="1" max="4" step="0.01" aria-label="Zoom"><div id="fitbar"><button id="cancelphoto">Cancel</button><button id="shutter">Take photo</button><button id="usephoto">Use this face</button></div></div>
 <div id="board" role="dialog" aria-modal="true" aria-labelledby="bt" hidden><div id="sheet"><h2 id="bt">Leaderboard</h2><p id="note"></p><p id="empty">No scores yet. Clear a pillar to be first.</p><ol id="full"></ol><button id="close">Back to the game</button></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module" src="js/main.js"></script>

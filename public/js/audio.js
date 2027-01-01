@@ -22,7 +22,13 @@ export class Sound {
   air(k) { if (this.ctx) { const t = this.ctx.currentTime; this.airG.gain.setTargetAtTime(k * 0.16, t, 0.09); this.airF.frequency.setTargetAtTime(380 + k * 900, t, 0.12); } }
   hiss(f0, f1, dur, gain, q = 0.8, delay = 0, type = 'bandpass') { const c = this.ctx; if (!c) return; const t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 2, dur + 0.05); }
   tone(f0, f1, dur, gain, delay = 0, type = 'sine', wet = true) { const c = this.ctx; if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(this.out); if (wet) g.connect(this.echo); o.start(t); o.stop(t + dur + 0.02); }
-  flap() { this.hiss(380, 190, 0.13, 0.55, 0.9); this.hiss(1500, 600, 0.07, 0.10, 0.7, 0.02); this.hiss(320, 170, 0.11, 0.26, 0.9, 0.15); }
+  flap(kind = 'bird') {
+    if (kind === 'duck') { this.tone(620, 1250, 0.07, 0.10, 0, 'triangle'); this.tone(1150, 720, 0.09, 0.08, 0.075, 'triangle'); return; }
+    if (kind === 'engine') { for (let i = 0; i < 6; i++) this.tone(112 + i * 5, 66, 0.05, 0.16, i * 0.036, 'sawtooth', false); this.hiss(700, 300, 0.24, 0.2, 0.7); return; }
+    if (kind === 'jet') { this.hiss(420, 1500, 0.34, 0.42, 0.6); this.hiss(160, 90, 0.4, 0.5, 0.7); return; }
+    if (kind === 'fizz') { this.hiss(2600, 5200, 0.3, 0.16, 0.5); this.tone(240, 520, 0.14, 0.07, 0, 'triangle'); return; }
+    if (kind === 'paper') { this.hiss(2100, 900, 0.10, 0.34, 0.6); this.hiss(3800, 2200, 0.05, 0.12, 0.6, 0.05); return; }
+    this.hiss(380, 190, 0.13, 0.55, 0.9); this.hiss(1500, 600, 0.07, 0.10, 0.7, 0.02); this.hiss(320, 170, 0.11, 0.26, 0.9, 0.15); }
   call() { this.tone(5200, 6300, 0.09, 0.07); this.tone(5500, 6500, 0.11, 0.08, 0.16); this.tone(5000, 6100, 0.08, 0.05, 0.32); }
   pass(n, clean) { const s = [0, 2, 4, 7, 9][n % 5], f = 587 * 2 ** (s / 12); this.tone(f, f * 0.998, 0.55, 0.13); this.tone(f * 2.76, f * 2.75, 0.20, 0.035); if (clean) this.tone(f * 1.5, f * 1.498, 0.8, 0.055, 0.09); }
   hit() { this.tone(150, 46, 0.2, 0.7, 0, 'sine', false); this.hiss(900, 260, 0.12, 0.7, 0.6); this.hiss(3400, 1500, 0.35, 0.07, 0.7, 0.05); }
