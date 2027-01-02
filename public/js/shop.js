@@ -19,6 +19,7 @@ export class Shop {
     $('surprise').onclick = () => { const R = a => a[Math.random() * a.length | 0], f = (a, b) => a + Math.random() * (b - a), ride = R(Object.keys(RIDES).filter(r => r !== this.cfg.ride)); this.change({ ride, a: R(PAINT), b: R(PAINT), c: R(PAINT), size: f(0.85, 1.3), nose: f(0.7, 1.7), wing: f(0.8, 1.3), hat: R(Object.keys(HATS)), eyes: Math.random() < 0.45, trail: R(Object.keys(TRAILS)), rider: !!this.face || Math.random() < 0.5 }); this.draw(); };
     $('facenote').textContent = NOTICE; this.thumb = face && load('halcyon.faceok') ? this.shrink(face) : null; $('done').onclick = onClose; this.fitter();
   }
+  wear(c) { Object.assign(this.cfg, tidy({ trail: this.cfg.trail, ...c })); save('halcyon.flyer', JSON.stringify(this.cfg)); this.onChange(this.cfg, this.face); } // a returning player's flyer
   draw() {
     for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.k === this.tab));
     const c = this.cfg, p = $('pane'), R = RIDES[c.ride], chips = (o, now, pick) => { const d = el('div', 'chips'); for (const [k, t] of Object.entries(o)) { const b = el('button', '', t); b.setAttribute('aria-pressed', String(k === String(now))); b.onclick = () => { pick(k); this.draw(); }; d.append(b); } return d; };

@@ -99,10 +99,17 @@ async function boot() {
   const cushion = () => { if (S.easy) { pow.shield = true; pow.hud(); } };
   const soundLabel = () => { $('mute').textContent = ['Music on', 'Effects only', 'Sound off'][snd.mode]; };
   try { snd.mode = +localStorage.getItem('halcyon.sound') % 3 || 0; } catch {} soundLabel();
-  const shop = new Shop(mine, bird.face, (c, f) => { bird.build(c, f); debris.paint(bird.colors); bird.flap(); snd.flap(bird.sound); }, () => { S.mode = 'menu'; show('menu'); });
+  const shop = new Shop(mine, bird.face, (c, f) => { bird.build(c, f); debris.paint(bird.colors); bird.flap(); snd.flap(bird.sound); }, () => { S.mode = 'menu'; owed = null; show('menu'); });
   shop.onRemove = () => board.removeFace();
-  $('create').addEventListener('click', () => { snd.start(); if (S.mode === 'over') { clearCols(); debris.clear(); bird.reset(); S.y = S.py = 4.9; S.pitch = 0; S.wet = false; snd.music?.dip(false); } S.mode = 'shop'; shop.draw(); show('shop'); $('create').blur(); });
-  function begin() { bird.reset(); board.clearPending(); if (!S.easy) board.start(); clearCols(); boss.ease = S.easy ? GRANDPA.ball : 1; debris.clear(); count = T.from || 0; treat = count + 7; flit = count + SNITCH.first; lastMid = 4.8; nextX = S.x + 9.5; const n0 = count; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: n0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0, run: 0, seen: 0, z: 0, pz: 0, zv: 0, jumps: 0, want: 0, chase: 0, camZ: 0, ask: false }); steer.at = 0; S.rival = null; note(''); rival(); cushion(); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
+  // A returning player gets their best score and flyer back. A flyer just built in this browser is kept, unless it belongs to another name.
+  let owed = null; const hangar = () => { try { return JSON.parse(localStorage.getItem('halcyon.hangar')) || {}; } catch { return {}; } }, dress = () => { if (owed) { const c = owed; owed = null; shop.wear(c); } };
+  board.onPlayer = (p, key, was) => {
+    const h = hangar(), built = localStorage.getItem('halcyon.flyer'); if (was) { h[was] = { trail: bird.cfg.trail, ...(owed || bird.cfg), face: undefined }; try { localStorage.setItem('halcyon.hangar', JSON.stringify(h)); } catch {} } owed = null; if (!p) return;
+    const best = was ? p.score : Math.max(p.score, store.get()); store.set(best); if (!S.easy) { S.best = best; $('best0').textContent = `Best ${best}`; if (S.mode === 'dead' || S.mode === 'over') $('best').textContent = S.n >= best ? 'New best' : `Best ${best}`; }
+    if (was || !built) owed = h[key] || p.flyer || null; if (S.mode === 'menu') dress();
+  };
+  $('create').addEventListener('click', () => { snd.start(); if (S.mode === 'over') { clearCols(); debris.clear(); bird.reset(); S.y = S.py = 4.9; S.pitch = 0; S.wet = false; snd.music?.dip(false); } dress(); S.mode = 'shop'; shop.draw(); show('shop'); $('create').blur(); });
+  function begin() { dress(); bird.reset(); board.clearPending(); if (!S.easy) board.start(); clearCols(); boss.ease = S.easy ? GRANDPA.ball : 1; debris.clear(); count = T.from || 0; treat = count + 7; flit = count + SNITCH.first; lastMid = 4.8; nextX = S.x + 9.5; const n0 = count; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: n0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0, run: 0, seen: 0, z: 0, pz: 0, zv: 0, jumps: 0, want: 0, chase: 0, camZ: 0, ask: false }); steer.at = 0; S.rival = null; note(''); rival(); cushion(); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
   function flap() {
     if (boss.style === 'ski') { if (S.jumps > 1) { S.want = 0.14; return; } S.vy = S.jumps ? 8.2 : 9.6; S.lift = 0; S.jumps++; S.want = 0; bird.flap(); snd.flap(bird.sound); if (S.jumps === 1) { snd.hiss(900, 2600, 0.16, 0.2); water.ripple(S.x, 0, 0.6); } return; }
     if (boss.style === 'tilt') { bird.flap(); return; }

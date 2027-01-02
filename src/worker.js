@@ -3,6 +3,7 @@
 //   POST /api/run    -> { run }                               call when a run begins
 //   POST /api/faceoff { owner } -> { top }                    removes the face from that device's scores
 //   POST /api/flyer  { name, score, flyer, owner } -> { top }   adds a character to a score that has none
+//   POST /api/player { name } -> { player: { name, score, flyer } | null }   a username's best, for a returning player
 //   POST /api/score  { run, name, score, flyer, owner } -> { top }          call when it ends
 import { DurableObject } from 'cloudflare:workers';
 
@@ -27,9 +28,9 @@ export default {
     const board = env.BOARD.get(env.BOARD.idFromName('main')), route = req.method + ' ' + url.pathname.slice(4);
     try {
       if (route === 'GET /top') return json({ top: await board.top() });
-      if (!['POST /run', 'POST /score', 'POST /faceoff', 'POST /flyer'].includes(route)) return json({ error: 'not found' }, 404);
+      if (!['POST /run', 'POST /score', 'POST /faceoff', 'POST /flyer', 'POST /player'].includes(route)) return json({ error: 'not found' }, 404);
       if (+(req.headers.get('content-length') || 0) > 16000) return json({ error: 'too large' }, 413);
-      const ip = req.headers.get('cf-connecting-ip') || 'local', r = route === 'POST /run' ? await board.begin(ip) : route === 'POST /faceoff' ? await board.faceOff(ip, await req.json().catch(() => null)) : route === 'POST /flyer' ? await board.addFlyer(ip, await req.json().catch(() => null)) : await board.submit(ip, await req.json().catch(() => null));
+      const ip = req.headers.get('cf-connecting-ip') || 'local', r = route === 'POST /run' ? await board.begin(ip) : route === 'POST /faceoff' ? await board.faceOff(ip, await req.json().catch(() => null)) : route === 'POST /player' ? await board.player(ip, await req.json().catch(() => null)) : route === 'POST /flyer' ? await board.addFlyer(ip, await req.json().catch(() => null)) : await board.submit(ip, await req.json().catch(() => null));
       return json(r.body, r.status);
     } catch (e) { console.error(e); return json({ error: 'unavailable' }, 503); }
   },
@@ -50,6 +51,12 @@ export class Leaderboard extends DurableObject {
     if (this.busy(ip)) return { status: 429, body: { error: 'slow down' } };
     const id = crypto.randomUUID(), now = Date.now(); if (Math.random() < 0.05) this.sql.exec('DELETE FROM runs WHERE began < ?', now - 24 * HOUR);
     this.sql.exec('INSERT INTO runs VALUES (?, ?)', id, now); return { status: 200, body: { run: id } };
+  }
+  // Typing a username carries on as that player, from any browser. Their selfie is left out: only the flyer travels.
+  player(ip, b) {
+    if (this.busy(ip)) return { status: 429, body: { error: 'slow down' } }; const name = clean(b?.name); if (!name) return { status: 400, body: { error: 'bad name' } };
+    const r = this.sql.exec("SELECT name, score, json_remove(flyer, '$.face') AS flyer FROM scores WHERE key = ?", name.toLowerCase()).toArray()[0];
+    return { status: 200, body: { player: r ? { name: r.name, score: r.score, ...(r.flyer && { flyer: JSON.parse(r.flyer) }) } : null } };
   }
   faceOff(ip, b) {
     if (this.busy(ip)) return { status: 429, body: { error: 'slow down' } }; const owner = ownerOf(b?.owner); if (!owner) return { status: 400, body: { error: 'bad owner' } };

@@ -24,9 +24,20 @@ export class Board {
   }
   get isOpen() { return !$('board').hidden; }
   toggle(on) { $('board').hidden = !on; if (on) { if (API) this.refresh(); this.render(); $('close').focus(); } else $('open').focus(); }
-  commit() { this.name = cleanName($('name').value); $('name').value = this.name; write('halcyon.name', this.name); if (this.name && this.pending !== null) { const s = this.pending; this.pending = null; this.record(s, this.pendingFlyer); } this.render(); }
+  commit() { this.name = cleanName($('name').value); $('name').value = this.name; write('halcyon.name', this.name); if (this.name && this.pending !== null) { const s = this.pending; this.pending = null; this.record(s, this.pendingFlyer); } this.render(); this.lookUp(); }
+  // A name already on the leaderboard means that player is back, whatever browser this is. Asked once for each name typed;
+  // a lookup that fails is tried again at the next chance. onPlayer(player or null, key, key of the name used before).
+  async lookUp() {
+    const name = this.name, k = name && keyOf(name); if (!API || !name || this.looking === k || read('halcyon.known', '') === k) return; this.looking = k;
+    try {
+      const { player: p } = await this.ask('/player', { name }); if (this.name !== name) return;
+      const was = read('halcyon.known', ''), mine = this.local[k]; write('halcyon.known', k);
+      if (p && Number.isFinite(p.score) && !(mine?.score >= p.score)) { this.local[k] = { name, score: p.score, flyer: p.flyer, saved: true }; write('halcyon.board', this.local); }
+      if (p) { this.hello = k; this.best = this.local[k].score; } this.onPlayer?.(p && { score: this.best, flyer: p.flyer }, k, was); this.render();
+    } catch {} finally { if (this.looking === k) this.looking = null; }
+  }
   // Called when a run begins. The server times each run so that impossible scores are refused.
-  start() { this.run = null; if (API) { const p = this.ask('/run', {}).then(r => r.run).catch(() => null); this.run = p; } }
+  start() { this.run = null; this.hello = null; this.lookUp(); if (API) { const p = this.ask('/run', {}).then(r => r.run).catch(() => null); this.run = p; } }
   async ask(path, body) { const r = await fetch(API + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); if (!r.ok) throw { code: r.status >= 400 && r.status < 500 && r.status !== 429 ? 'refused' : 'unavailable' }; return r.json(); }
   take(list) { this.shared = list.filter(r => typeof r.name === 'string' && Number.isFinite(r.score)).map(r => ({ key: keyOf(cleanName(r.name)), name: cleanName(r.name) || 'Unnamed', score: Math.floor(r.score), flyer: r.flyer })); this.state = 'live'; }
   async refresh() { try { this.take((await this.ask('/top')).top); } catch { if (this.state !== 'live') this.state = 'offline'; } this.render(); }
@@ -57,7 +68,7 @@ export class Board {
   }
   async fillOld() { for (const r of [...this.shared]) { const mine = this.local[r.key]; if (!r.flyer && mine && mine.score === r.score) await this.fill(r.key, mine.name, r.score, mine.flyer ||= recipe(this.flyer()), r.score); } write('halcyon.board', this.local); }
   async connect() {
-    if (API) { this.canWrite = true; await this.refresh(); await this.sync(); this.fillOld(); return; }
+    if (API) { this.canWrite = true; await this.refresh(); await this.sync(); this.fillOld(); this.lookUp(); return; }
     const slow = setTimeout(() => { if (this.state === 'connecting') { this.state = 'offline'; this.render(); } }, 10000);
     try {
       const db = await window.claude?.use?.('db'); if (!db) { this.state = 'offline'; clearTimeout(slow); return this.render(); }
@@ -111,6 +122,6 @@ export class Board {
     $('empty').hidden = all.length > 0;
     const onlyHere = all.some(r => r.here);
     $('note').textContent = this.state === 'connecting' ? 'Connecting to the shared leaderboard' : this.state === 'offline' ? 'The shared leaderboard isn’t available here. These scores are saved on this device.' : onlyHere && !this.canWrite ? 'Your own scores are saved on this device only.' : 'Top 10. Best score for each username.';
-    $('namelabel').textContent = this.pending !== null ? 'Type a username to save this score' : 'Username';
+    $('namelabel').textContent = this.pending !== null ? 'Type a username to save this score' : this.hello && this.hello === me ? `Welcome back! Your best is ${Math.max(this.best, this.local[me]?.score || 0)}` : 'Username';
   }
 }
