@@ -14,7 +14,7 @@ Every 30 points a boss replaces the next eight pillars, and each one is a differ
 
 | Points | Boss | The game |
 | --- | --- | --- |
-| 30 | Big Bertha | Swoop high and low past bouncing eggs, and catch the golden ones |
+| 30 | Big Bertha | Dodge the eggs, chicks and finally the hen she fires from a far-off slingshot |
 | 60 | Captain Moo | Seen from behind: tilt, drag, mouse or arrow keys to steer |
 | 90 | Lord Heartburn | Weave around fireballs |
 | 120 | Admiral Squeak | Water ski behind him and jump the ducklings |
