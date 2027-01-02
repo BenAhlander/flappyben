@@ -6,7 +6,7 @@ import { mat } from './craft.js';
 import { Saucer, addEyes, addBrows, bossHat, chick, cow, hay, duckling, face, star, friedEgg } from './props.js';
 import { hazed, shared } from './sky.js';
 import { Dragon, fireGeometry, fireMaterial } from './dragon.js';
-import { HEN, DUCK, TOUCAN, COW, DRAGON, STYLE, THROW, FLOOR, aim, plan, things, blast, path } from './fights.js';
+import { HEN, DUCK, TOUCAN, COW, DRAGON, STYLE, THROW, FLOOR, aim, plan, things, blast, path, BAT } from './fights.js';
 import { noise, rng, smooth, mix } from './noise.js';
 
 export const EVERY = 30, FIGHT = 8; // points between bosses, attacks in a fight
@@ -15,7 +15,7 @@ const ORDER = [0, 3, 4, 1, 2]; // who comes when: hen, cow, dragon, duck, toucan
 export const kindAt = n => ORDER[(Math.floor(n / EVERY) - 1) % ORDER.length];
 // The last three attacks of a fight are the angry ones.
 export const KINDS = [
-  { name: 'Big Bertha', hint: 'Dodge what she fires at you', end: 'Bertha is over easy', sound: 'hen', hat: 'helmet', cfg: { ...fresh('chicken'), a: '#a4501f', b: '#d9924a', size: 1.25, eyes: true }, say: ['My omelette revenge!', 'Eggs-cuse me?!', 'Now I’m hard-boiled!', 'I’ve flown the coop!'] },
+  { name: 'Big Bertha', hint: 'Dodge, or tap to swing your bat', end: 'Bertha is over easy', sound: 'hen', hat: 'helmet', cfg: { ...fresh('chicken'), a: '#a4501f', b: '#d9924a', size: 1.25, eyes: true }, say: ['My omelette revenge!', 'Eggs-cuse me?!', 'Now I’m hard-boiled!', 'I’ve flown the coop!'] },
   { name: 'Admiral Squeak', hint: 'Tap to jump. Tap twice to jump higher', end: 'The Admiral has sprung a leak', sound: 'duck', hat: 'captain', cfg: { ...fresh('duck'), size: 1.15, eyes: true }, say: ['Prepare to be squeaky clean!', 'Quack shot!', 'Ducklings, attack!', 'Pffffffbbbt!'] },
   { name: 'Tropical Tony', hint: 'Every flap fires a seed. Blast through!', end: 'Tony is seeing stars', sound: 'toucan', cfg: { ...fresh('toucan'), nose: 1.35, hat: 'propeller', eyes: true }, say: ['Toucan play that game!', 'Orange you scared?', 'This is bananas!', 'Mango down!'] },
   { name: 'Captain Moo', hint: 'Steer through the gaps', end: 'Captain Moo has left the barn', sound: 'cow', say: ['Take me to your feeder!', 'Mooo-ve it!', 'Udder destruction!', 'Beam me up! Beam me up!'] },
@@ -59,6 +59,9 @@ export class Boss {
     // water skis, and the rope he tows you with
     this.rig = new THREE.Group(); const plank = new THREE.BoxGeometry(1.25, 0.035, 0.13, 12, 1, 1), pp = plank.attributes.position; for (let i = 0; i < pp.count; i++) { const u = pp.getX(i); if (u > 0.3) pp.setY(i, pp.getY(i) + (u - 0.3) ** 2 * 1.6); } plank.computeVertexNormals();
     for (const z of [-0.15, 0.15]) { const o = new THREE.Mesh(plank, mat(0xe8352c, { roughness: 0.25, clearcoat: 1 })), leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.36, 8), mat(0xffd23c, { roughness: 0.4 })); o.position.set(0.08, -0.52, z); leg.position.set(0, -0.34, z * 0.8); o.castShadow = leg.castShadow = true; this.rig.add(o, leg); }
+    // the player's bat, held by the end of the handle
+    const ash = mat(0xffffff, { vertexColors: true, roughness: 0.35, clearcoat: 0.6 }), bg = new THREE.LatheGeometry([[0.001, 0], [0.052, 0.005], [0.052, 0.03], [0.026, 0.06], [0.028, 0.34], [0.05, 0.56], [0.082, 0.82], [0.088, 1.02], [0.07, 1.12], [0.001, 1.15]].map(p => new THREE.Vector2(...p)), 24), bp = bg.attributes.position, bc = []; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), c = y < 0.36 ? [0.10, 0.10, 0.12] : y > 0.78 && y < 0.84 ? [0.75, 0.08, 0.05] : [0.78, 0.50, 0.24]; bc.push(...c); } bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+    this.bat = new THREE.Mesh(bg, ash); this.bat.castShadow = true; this.bat.frustumCulled = false; this.bat.visible = false; this.scene.add(this.bat); this.swung = 9; this.home = [];
     // the raft and its slingshot
     const wood = mat(0x8a5a30, { roughness: 0.85 }), log = (r, l) => new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.12, l, 14), wood), raft = this.raft = new THREE.Group();
     for (let i = 0; i < 7; i++) { const o = log(0.34, 8.4); o.rotation.z = Math.PI / 2; o.position.set(1.4 + (i % 2) * 0.25, 0.22, (i - 3) * 0.66); raft.add(o); } for (const x of [-1.6, 4.4]) { const o = log(0.12, 4.8); o.rotation.x = Math.PI / 2; o.position.set(x, 0.62, 0); raft.add(o); }
@@ -70,12 +73,13 @@ export class Boss {
   get kind() { return KINDS[this.i]; }
   // How the player moves right now: 'tilt', 'ski', 'seeds', or nothing special.
   get style() { const m = this.mode; return m === 'on' || (m === 'in' && this.t > 0.5) || (m === 'down' && this.i === COW && this.t < 1.5) ? STYLE[this.i] : undefined; }
-  reset() { this.mode = null; this.gates.length = this.seeds.length = 0; this.last.z = 0; this.beaten = 0; this.angry = false; this.line = null; this.yolk.visible = this.raft.visible = false; this.rode = false; for (const f of this.birds) f.group.visible = false; this.draw(0); this.ui(null); }
+  reset() { this.mode = null; this.gates.length = this.seeds.length = 0; this.last.z = 0; this.home.length = 0; this.beaten = 0; this.angry = false; this.line = null; this.yolk.visible = this.raft.visible = false; this.rode = false; for (const f of this.birds) f.group.visible = false; this.draw(0); this.ui(null); }
   // Called while the level is being laid out, well before the fight starts.
   add(x, mid, index) { const i = kindAt(index), k = index % EVERY, g = { hot: k >= FIGHT - 3, x, mid, i, t: -1, k, ph: R() * 6.28, done: false, near: 9, rot: Array.from({ length: 12 }, () => [R() * 6, R() * 6, R() * 2 - 1]) }; plan(g, this.last, this.ease); this.gates.push(g); }
+  swing() { if (this.swung < BAT.rest) return; this.swung = 0; this.snd.hiss(500, 1700, 0.13, 0.16); }
   seed(x, y) { if (this.seeds.length < 12) this.seeds.push({ x: x + 0.5, y: y + 0.05, t: 0 }); this.snd.tone(900, 420, 0.07, 0.10, 0, 'triangle'); }
   say(i, secs = 1.9) { this.line = { text: this.kind.say[i], t: this.i === DRAGON && i ? 1.3 : secs }; }
-  enter(n) { this.i = kindAt(n); this.angry = false; this.shock = 0; this.spinA = 0; this.yolk.visible = false; this.say(0, 2.4); this.snd.stinger(); this.quake = 1; this.mode = 'in'; this.t = 0; this.hp = FIGHT; this.hurt = 0; this.vy = 0; this.birds.forEach((f, i) => { f.group.visible = i === this.i; f.char?.(0); }); this.snd.boss(this.kind.sound, 'in'); this.ui(this.kind.name, this.kind.hint); }
+  enter(n) { this.i = kindAt(n); this.knocks = 0; this.swung = 9; this.batted = false; this.angry = false; this.shock = 0; this.spinA = 0; this.yolk.visible = false; this.say(0, 2.4); this.snd.stinger(); this.quake = 1; this.mode = 'in'; this.t = 0; this.hp = FIGHT; this.hurt = 0; this.vy = 0; this.birds.forEach((f, i) => { f.group.visible = i === this.i; f.char?.(0); }); this.snd.boss(this.kind.sound, 'in'); this.ui(this.kind.name, this.kind.hint); }
   // One attack dodged.
   hit() {
     this.hp--; this.hurt = this.shock = 1; if (this.hp > 0) { if (this.hp === 3) { this.angry = true; this.quake = 0.8; this.snd.rage(); this.snd.boss(this.kind.sound, 'rage'); this.say(2); } else { this.snd.boss(this.kind.sound, 'hurt'); if (this.hp === 6) this.say(1); } this.ui(); return; }
@@ -92,8 +96,11 @@ export class Boss {
     for (const g of this.gates) {
       if (g.t < 0 && g.x - x < THROW(g.i) && this.mode) { g.t = 0; aim(g, y, this.ease, [this.slingX ?? 3.7, 4.3, SEA]); if (g.i === HEN) { this.snd.tone(140, 620, 0.16, 0.26, 0, 'triangle'); this.snd.hiss(700, 2400, 0.22, 0.25); this.twang = 1; } this.snd.boss(KINDS[g.i].sound, 'throw'); this.birds[g.i].flap(); this.lunge = 1; }
       else if (g.t >= 0) g.t += dt;
+      if (g.i === HEN && g.list && this.swung < BAT.hit && this.mode === 'on' && !g.done) for (const [what, bx, by, bz, br, q] of things(g, x, this.clock, this.ease)) if (bx > x - 0.2 && Math.abs(bz) < 1.2 && Math.hypot(bx - x - 0.4, by - y) - br < BAT.reach / this.ease) { // cracked it
+        q.taken = true; this.knocks++; this.snd.tone(1250, 420, 0.07, 0.3, 0, 'square'); this.snd.hiss(3200, 900, 0.08, 0.4); this.pow.burst(bx - 0.3, by, 20, '#fff2c0', 4); this.quake = 0.45; if (what === 'self') { this.batted = true; g.done = true; out.push(g); } else this.home.push({ what, x: bx, y: by, r: br, t: 0 }); this.onKnock?.(this.knocks, what === 'self'); }
       if (!g.done && g.x < x - (g.i === HEN ? 1.5 : 0)) { g.done = true; out.push(g); }
     }
+    this.swung += dt; for (const q of [...this.home]) if ((q.t += dt) > 0.5) { this.home.splice(this.home.indexOf(q), 1); if (this.mode === 'on' && !this.rode) { this.hurt = this.shock = 1; this.snd.tone(420, 120, 0.16, 0.2, 0, 'triangle'); this.snd.boss('hen', 'hurt'); this.pow.burst(this.pos.x, this.pos.y + 1, 14, '#ffd35a', 3); } }
     for (const q of [...this.seeds]) { q.t += dt; q.x += dt * 17; let dead = q.t > 0.75; if (!dead && this.mode === 'on') for (const g of this.gates) { if (g.i !== TOUCAN || g.t < FLY * 0.7 || q.x < g.x - 0.6 || q.x > g.x + 0.6) continue; const b = blast(g, q.x, q.y, x, this.clock, this.ease); if (!b) continue; dead = true; if (b.hard) { this.snd.tone(1900, 1700, 0.08, 0.10); this.pow.burst(q.x - 0.3, q.y, 5, '#e8ffd0', 1.6); } else { this.snd.pop(0.8 + R() * 0.5); this.snd.hiss(1800, 500, 0.14, 0.16); this.pow.burst(q.x, q.y, 16, '#ffab2e', 3.4); } break; } if (dead) this.seeds.splice(this.seeds.indexOf(q), 1); }
     while (this.gates.length && this.gates[0].x < x - 20) this.gates.shift(); return out;
   }
@@ -109,7 +116,7 @@ export class Boss {
       if (this.mode === 'on') P.set(x + home.x + this.hurt * 0.35 - this.lunge * 0.3 + Math.sin(c * 31) * wild, home.y + this.hurt * 0.25 + Math.sin(c * 37) * wild, home.z);
       if (I === HEN && !(this.mode === 'down')) { // the raft keeps pace; for the last shot she is the shot
         this.slingX = home.x - 2.9; this.raft.visible = true; this.raft.position.set(P.x - 2.9 - (this.mode === 'on' ? this.hurt * 0.35 - this.lunge * 0.3 : 0), Math.sin(c * 1.7) * 0.06, SEA); this.raft.rotation.z = Math.sin(c * 1.3) * 0.015; if (Math.floor(c * 1.5) !== this.rip) { this.rip = Math.floor(c * 1.5); this.water.ripple(this.raft.position.x - 2, SEA + 1.5, 1.1); }
-        const last = this.gates.find(q => q.i === HEN && q.k === FIGHT - 1), q = last?.list?.[0]; this.rode = !!q; if (q) { const [x1, y1, z1] = path(q, 1 - (last.x - this.px) / THROW(HEN)); P.set(x + x1, y1, z1); }
+        const last = this.gates.find(q => q.i === HEN && q.k === FIGHT - 1), q = last?.list?.[0]; this.rode = !!q; if (q && !q.taken) { const [x1, y1, z1] = path(q, 1 - (last.x - this.px) / THROW(HEN)); P.set(x + x1, y1, z1); }
         else if (last && this.hp === 1 && last.x - this.px < THROW(HEN) + 5) { const j = smooth(5, 1.5, last.x - this.px - THROW(HEN)); P.x = mix(P.x, x + this.slingX, j); P.y += j * 1.6 + Math.sin(j * Math.PI) * 1.6; P.z -= j * 1.2; } // hops into the sling
         this.twang = Math.max(0, (this.twang || 0) - dt * 2.2); const next = this.gates.find(q => q.i === HEN && q.t < 0), pull = next && this.mode === 'on' ? smooth(7, 0.8, next.x - this.px - THROW(HEN)) : 0, pz = -pull * 2.2 + Math.sin(this.twang * 26) * this.twang * 0.7, pouch = tv.set(0, 4.3 - pull * 0.7, pz).clone(); this.bands.forEach((o, n) => { const A = this.tips[n]; o.position.copy(A); ts.copy(pouch).sub(A); o.scale.set(1, ts.length(), 1); o.quaternion.setFromUnitVectors(UP, ts.normalize()); });
         if (pull > 0.05 && next.k < FIGHT - 1) put(next.k === 1 || next.k === 3 || next.k > 4 ? 'chick' : 'egg', this.raft.position.x, pouch.y + 0.1, SEA + pz, 0.5 * Math.min(1, pull * 4), 0, -0.9, 0);
@@ -118,7 +125,7 @@ export class Boss {
       if (down) {
         const end = () => { this.mode = null; g.visible = false; this.ui(null); };
         if (I === 4) f.char(smooth(0, 0.35, t)); if (I === 0 || I === 2 || I === 4) { // hangs in the air a moment, then drops like a stone
-          const hang = 0.55; P.x += dt * (I === HEN ? 8.2 : t < hang ? 3.6 : 2.2); if (I === HEN && P.z > -7) P.z -= dt * 7; /* she bounces off thin air and tumbles past */ if (t > hang) { this.vy = Math.max(-11, this.vy - 15 * dt); P.y += (this.sunk ? -1.3 : this.vy) * dt; } else this.vy = 0; ry += t > hang ? (t - hang) * 6 : 0; rz -= t > hang ? (t - hang) * 3.2 : Math.sin(t * 40) * 0.12;
+          const hang = 0.55; if (this.batted && I === HEN && t < 1.1) { P.x += dt * 9; P.y += dt * 7; } P.x += dt * (I === HEN ? 8.2 : t < hang ? 3.6 : 2.2); if (I === HEN && P.z > -7) P.z -= dt * 7; /* she bounces off thin air and tumbles past */ if (t > hang) { this.vy = Math.max(-11, this.vy - 15 * dt); P.y += (this.sunk ? -1.3 : this.vy) * dt; } else this.vy = 0; ry += t > hang ? (t - hang) * 6 : 0; rz -= t > hang ? (t - hang) * 3.2 : Math.sin(t * 40) * 0.12;
           for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + t * 6; put('star', P.x + Math.cos(a) * s * 0.34 + (I ? -0.9 : 0.8), P.y + s * 0.34 + Math.sin(a * 2) * 0.1, P.z + 0.5 + Math.sin(a) * s * 0.34, 0.20, 0, a, t * 3); }
           if (P.y < 0.5 && !this.sunk) { this.sunk = true; this.splash(2.4); this.quake = 0.9; if (I === 0) { this.yolk.visible = true; this.yolk.position.set(P.x + 0.4, 0.06, P.z + 1.4); } } if (P.y < -3.5) end();
         } else if (I === 1) { // a burst balloon: round and round, shrinking, until it is gone
@@ -147,7 +154,9 @@ export class Boss {
         else { const spin = g.t * v * 2.2; put(what === 'face' ? 'orange' : what, X, Y, Z0, rr, what === 'face' ? 0 : a + spin, b, 0); if (what === 'face') put('face', X, Y, Z0, rr, 0.05, -0.45 + Math.sin(g.t * 3 + a) * 0.12, Math.sin(g.t * 11 + a) * 0.12); }
       });
     }
-    if (this.mode === 'on' && I === HEN) for (const g of this.gates) if (g.i === HEN && g.t >= 0) for (const q of g.list) for (let n = 0; n < 22; n++) { const u = n / 21, s = Math.max(q.s ?? 0, 0) + 0.05 + u * (1.12 - (q.s ?? 0)); if (s > 1.12 || s < 0.3 || (q.s ?? 0) > 1) continue; const [X, Y, Z0] = path(q, s); put('dot', x + X, Y, Z0, 0.055 * Math.min(1, g.t * 4)); } // dotted lines show where each shot is going
+    if (this.mode === 'on' && I === HEN) for (const g of this.gates) if (g.i === HEN && g.t >= 0) for (const q of g.list) for (let n = 0; n < 22; n++) { const u = n / 21, s = Math.max(q.s ?? 0, 0) + 0.05 + u * (1.12 - (q.s ?? 0)); if (s > 1.12 || s < 0.3 || q.taken || (q.s ?? 0) > 1) continue; const [X, Y, Z0] = path(q, s); put('dot', x + X, Y, Z0, 0.055 * Math.min(1, g.t * 4)); } // dotted lines show where each shot is going
+    for (const q of this.home || []) { const k = q.t / 0.5; put(q.what, mix(q.x, this.pos.x, k), mix(q.y, this.pos.y + 1, k) + Math.sin(k * Math.PI) * 2.2, mix(0, this.pos.z, k * k), q.r, 0, 0, -k * 26); }
+    if (this.bat) { this.bat.visible = !!camera && this.style === 'bat'; if (this.bat.visible) { const t = this.swung, a = t < 0.13 ? mix(0.9, -2.5, smooth(0, 0.13, t)) : mix(-2.5, 0.9, smooth(0.2, BAT.rest, t)), y = this.py ?? 5, k = this.small ?? 1; this.bat.position.set(x + 0.12 * k, y - 0.02, 0.34 * k); this.bat.rotation.set(0.12, 0, a); this.bat.scale.setScalar(0.95 * k); if (t < 0.2) for (let n = 0; n < 9; n++) { const b = a + n * 0.16; if (b < 0.9) put('dot', x + 0.12 - Math.sin(b) * 1.02, y + Math.cos(b) * 1.02, 0.34, 0.045 * (1 - n / 9)); } } }
     for (const q of this.seeds || []) for (let n = 0; n < 4; n++) put('ember', q.x - n * 0.16, q.y, 0, 0.10 - n * 0.02);
     if (this.rig) { const ski = !!camera && this.style === 'ski'; this.rig.visible = this.rope.visible = ski; if (ski) { const y = this.py ?? 1, up = y - FLOOR; this.rig.position.set(x, y, 0); this.rig.rotation.z = Math.min(0.3, up * 0.16); tv.set(x + 0.42, y + 0.02, 0); ts.set(this.pos.x - 1.6, 1.6, this.pos.z + 1).sub(tv); const L = ts.length(); this.rope.position.copy(tv); this.rope.scale.set(1, L, 1); this.rope.quaternion.setFromUnitVectors(UP, ts.normalize());
       if (up < 0.05) for (let n = 0; n < 26; n++) { const u = (n * 0.618 + c * 2.6) % 1, sd = n % 2 ? 1 : -1; put('drop', x - 0.3 - u * 1.5, 0.12 + u * (0.5 + (n % 4) * 0.16) * (1 - u) * 3, sd * (0.15 + u * 0.55), (0.02 + (n % 3) * 0.014) * (1 - u * 0.5)); } } }
@@ -159,7 +168,7 @@ export class Boss {
   splash(a) { this.snd.splash(); this.debris.splash(this.pos.x, this.pos.z, a); this.water.ripple(this.pos.x, this.pos.z, 2.5); }
   ready() { for (const n of NAMES) this[n].count0 = this[n].count; }
   // Show everything for one frame while loading, so nothing has to be prepared in the middle of a run.
-  warm(on) { for (const f of this.birds) f.group.visible = on; this.rig.visible = this.rope.visible = this.raft.visible = on; this.yolk.visible = on; for (const n of NAMES) { this[n].visible = on; this[n].count = on ? 1 : 0; } }
+  warm(on) { for (const f of this.birds) f.group.visible = on; this.rig.visible = this.rope.visible = this.raft.visible = this.bat.visible = on; this.yolk.visible = on; for (const n of NAMES) { this[n].visible = on; this[n].count = on ? 1 : 0; } }
   ui(title, hint) { // name card, then a small energy bar
     const $ = id => document.getElementById(id), on = !!this.mode && this.mode !== 'down'; $('boss').hidden = !on; if (on) { $('bossname').textContent = this.kind.name; $('energy').firstElementChild.style.width = this.hp / FIGHT * 100 + '%'; }
     if (title === undefined) return; const c = $('card'); c.classList.remove('go'); if (!title) return; c.children[0].textContent = title; c.children[1].textContent = hint; void c.offsetWidth; c.classList.add('go');

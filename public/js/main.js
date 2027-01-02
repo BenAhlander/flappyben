@@ -12,7 +12,7 @@ import { Shop, savedFlyer, savedFace } from './shop.js';
 import { Board } from './board.js';
 import { Portraits } from './portrait.js';
 import { Boss, EVERY, FIGHT, isBoss, kindAt } from './boss.js';
-import { PACE, FLOOR, LANE, CRUISE, COW, wheel } from './fights.js';
+import { BAT, PACE, FLOOR, LANE, CRUISE, COW, wheel } from './fights.js';
 import { Powers } from './power.js';
 import { Sound } from './audio.js';
 import { fbm, smooth, mix } from './noise.js';
@@ -105,6 +105,7 @@ async function boot() {
   function flap() {
     if (boss.style === 'ski') { if (S.jumps > 1) { S.want = 0.14; return; } S.vy = S.jumps ? 8.2 : 9.6; S.lift = 0; S.jumps++; S.want = 0; bird.flap(); snd.flap(bird.sound); if (S.jumps === 1) { snd.hiss(900, 2600, 0.16, 0.2); water.ripple(S.x, 0, 0.6); } return; }
     if (boss.style === 'tilt') { bird.flap(); return; }
+    if (boss.style === 'bat') boss.swing();
     if (boss.style === 'seeds') boss.seed(S.x, S.y);
     S.vy = Math.max(S.vy, FLAP * 0.72); S.lift = 0.06; // answers at once, then swells
     bird.flap(); snd.flap(bird.sound); if (S.y < 1.5) water.ripple(S.x, 0.1, 0.35); }
@@ -129,6 +130,7 @@ async function boot() {
   const strike = splash => { const held = pow.shield; if ((splash && !held) || !pow.save(S.x, S.y)) return crash(splash); if (held) { S.vy = splash ? 8.5 : Math.max(S.vy, 2.5); S.lift = 0; S.shake = calm ? 0 : 0.7; note('Saved!', true); if (splash) { S.y = S.py = 0.35; snd.splash(); debris.splash(S.x, 0.15, 0.8); } } };
   // A boss's attack dodged. Perfect streaks carry over a fight.
   const dodge = g => { S.n++; setScore(); snd.pass(S.n, false, 0); if (g.near < 0.30 && pow.inv <= 0) { note(S.easy ? GRANDPA.notes[S.n % GRANDPA.notes.length] : 'Phew!'); snd.close(); } after(); };
+  boss.onKnock = (n, her) => { if (!calm) S.slow = her ? 0.35 : 0.06; if (n === BAT.prize && !pow.shield) { pow.shield = true; pow.hud(); snd.power('shield'); note('Free bubble shield!', true); } else note(her ? 'Out of the park!' : n < BAT.prize ? `Home run! ${n} of ${BAT.prize}` : 'Home run!', true); };
   const point = (mid, lo, hi) => { S.n++; setScore(); const clean = Math.abs(S.y - mid) < 0.36, room = Math.min(hi - S.y, S.y - lo); S.run = clean ? S.run + 1 : 0; snd.pass(S.n, clean, S.run - 1); if (clean) pow.burst(S.x, S.y, Math.min(24, 6 + S.run * 3), '#ffd98a', 2.2); if (S.run > 1) note(`Perfect ×${S.run}`, S.run > 3); else if (room < 0.34 && pow.inv <= 0) { note(S.easy ? GRANDPA.notes[S.n % GRANDPA.notes.length] : 'Phew!'); snd.close(); } after(); };
   const after = () => { const left = EVERY - S.n % EVERY; if (left === 2 || left === 1) { snd.omen(2 - left); if (left === 1 && !calm) S.shake = 0.5; } if (S.n % EVERY === 0) { boss.enter(S.n); if (boss.i === COW) { steer.at = 0; if (needsAsk()) { S.ask = true; $('ask').hidden = false; } else $('card').children[1].textContent = steerHint(); } } rival(); snd.layer(boss.mode && boss.mode !== 'down' ? 5 : S.n < 3 ? 1 : S.n < 8 ? 2 : S.n < 16 ? 3 : 4); };
   const hits = (x, y, r) => { if (boss.hits(x, y, r, S.z)) return true; for (const c of cols) { if (!c.on || Math.abs(c.x - x) > 2.2) continue; for (const [v, base, d] of [[rocks.lower[c.il], c.yl, -1], [rocks.upper[c.ih], c.yh, 1]]) for (let dy = -r; dy <= r; dy += 0.05) { const t = (y + dy - base) * d; if (t < 0) continue; const p = v.prof[Math.min(v.prof.length - 1, t / v.step | 0)], e = Math.sqrt(r * r - dy * dy); if (x + e > c.x + p[0] + 0.05 && x - e < c.x + p[1] - 0.05) return true; } } return false; };
@@ -174,7 +176,7 @@ async function boot() {
     if (S.mode === 'dead') { S.deadT += dt; if (S.deadT > 1.0 && (S.wet || S.deadT > 2)) { S.mode = 'over'; show('over'); } } else if (S.mode === 'over') S.deadT += dt;
     const dead = S.mode === 'dead' || S.mode === 'over', want = dead ? S.pitch + S.spin * dt : Math.max(-1.15, Math.min(0.55, S.vy > 0 ? S.vy * 0.075 : S.vy * 0.095));
     S.pitch = dead ? want : mix(S.pitch, want, 1 - Math.exp(-dt * (S.vy > 0 ? 13 : 6)));
-    bird.group.position.set(S.x, S.y, S.z); pow.z = S.z; boss.py = S.y; S.small = mix(S.small, pow.tiny && S.mode === 'play' ? 0.5 : 1, 1 - Math.exp(-dt * 12)); bird.group.scale.setScalar(S.small * (pow.tiny && pow.left.tiny < 1.2 ? 1 + 0.14 * Math.sin(S.t * 26) : 1)); bird.group.visible = S.y > -0.6 && !(pow.inv > 0 && Math.sin(S.t * 42) > 0.4);
+    bird.group.position.set(S.x, S.y, S.z); pow.z = S.z; boss.py = S.y; boss.small = S.small; S.small = mix(S.small, pow.tiny && S.mode === 'play' ? 0.5 : 1, 1 - Math.exp(-dt * 12)); bird.group.scale.setScalar(S.small * (pow.tiny && pow.left.tiny < 1.2 ? 1 + 0.14 * Math.sin(S.t * 26) : 1)); bird.group.visible = S.y > -0.6 && !(pow.inv > 0 && Math.sin(S.t * 42) > 0.4);
     S.bank = mix(S.bank || 0, Math.max(-0.9, Math.min(0.9, S.zv * 0.13)), 1 - Math.exp(-dt * 10)); bird.group.rotation.set(mix(0.30, 0, S.chase) + S.bank + Math.sin(S.t * 1.3) * 0.05 + (dead ? S.deadT * 1.5 : 0), mix(-0.10, -S.zv * 0.03, S.chase), S.pitch, 'YZX'); bird.pose(dt, S.vy, dead ? 1 : 0, S.mode === 'play' && S.held && S.vy < 1 ? 1 : 0); if (S.mode === 'play') snd.air(Math.min(1, Math.max(0.12, -S.vy / 9 + S.mom * 2))); if (boss.quake) { if (!calm) S.shake = Math.max(S.shake, boss.quake); boss.quake = 0; } boss.draw(dt, S.x, camera.aspect, S.mode === 'play' ? camera : null); pow.draw(dt, S.x, S.y, sky.night, H * scale / 0.63); debris.update(dt);
     for (const o of rocks.islands) { const lim = -o.position.z * 0.9 * Math.max(1, camera.aspect) * 0.5 + 60; if (o.position.x < S.x - Math.min(lim, o.userData.span / 2)) o.position.x += o.userData.span; }
     for (const o of wings) { while (o.position.x < S.x - 30) o.position.x += 216; }

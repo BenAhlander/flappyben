@@ -1,5 +1,5 @@
 // The five boss games. Each one asks for something different:
-//   hen     she fires eggs, chicks and finally herself at you from a far-off slingshot
+//   hen     she fires eggs, chicks and finally herself at you from a far-off slingshot, and you have a bat
 //   cow     the camera swings behind you, and you steer left and right through what he beams down
 //   dragon  fireballs to weave around
 //   duck    he tows you on water skis, and you jump
@@ -7,7 +7,7 @@
 // An attack is a list of things, each [what, x, y, z, size]. Everything in the list is solid.
 
 export const HEN = 0, DUCK = 1, TOUCAN = 2, COW = 3, DRAGON = 4;
-export const STYLE = { [COW]: 'tilt', [DUCK]: 'ski', [TOUCAN]: 'seeds' };
+export const STYLE = { [HEN]: 'bat', [COW]: 'tilt', [DUCK]: 'ski', [TOUCAN]: 'seeds' };
 // Room around each fight: between attacks, before the first and after the last.
 export const PACE = { [HEN]: [1.20, 3, 0], [COW]: [1.30, 11, 9], [DRAGON]: [1.13, 0, 0], [DUCK]: [1.15, 5, 3], [TOUCAN]: [1.12, 1, 0] };
 export const FLOOR = 0.78, LANE = 3.3, CRUISE = 3.1; // height on skis, how far you can steer, flying height while steering
@@ -22,6 +22,8 @@ export function path(q, s) {
   const [sx, sy, sz] = q.from, v = Math.min(1, s), a = (1 - v) ** 3, b = 3 * v * (1 - v) ** 2, c = 3 * v * v * (1 - v), over = Math.max(0, s - 1), part = q.part * Math.min(1, Math.max(0, (s - 0.45) / 0.35)) ** 1.5;
   return [a * sx + b * (sx + 2.5) + c * 6 - over * 18, a * sy + b * (q.y + 4.5) + c * (q.y + 1.3) + v ** 3 * q.y - over * 4 - over * over * 14 + part, a * sz + b * sz * 0.6];
 }
+// The bat: how long a swing can hit, the rest before the next one, and how near the shot must be.
+export const BAT = { hit: 0.16, rest: 0.40, reach: 0.95, prize: 3 }; // prize: hits for a bubble shield
 // Fireballs as [how far ahead of the last one, height, size, sway].
 const FIRE = [[[0, 'you', 0.46, 0]], [[0, 'you', 0.46, 0]], [[0, 'you', 0.46, 1.0]], [[0, 'you', 0.43, 0], [0, 'far', 0.43, 0]], [[0, 4.8, 0.66, 1.6]], [[1.0, 'you', 0.44, 0], [0, 'far', 0.44, 0.5]], [[0, 'you', 0.41, 0], [0, 'up', 0.41, 0], [0, 'down', 0.41, 0]], [[0, 'you', 0.76, 0.4]]];
 // What floats past the skis, as [how far ahead, what, height]. Bubbles hang where a jump would take you.
@@ -45,7 +47,7 @@ export function plan(g, last, ease) {
 export function things(g, px, clock, ease) {
   const d = g.x - px, out = [];
   if (g.i === DRAGON) for (const [i, [off, y, r, sway]] of (g.list || []).entries()) out.push(['fire', px + d * 1.05 - off, Math.max(0.9, Math.min(8.9, y + Math.sin(d * 0.75 + g.ph + i * 2) * sway)), 0, r]);
-  if (g.i === HEN) for (const q of g.list || []) { q.s = Math.max(0, 1 - (d - q.o) / (REACH - q.o)); const [x, y, z] = path(q, q.s); out.push([q.what, px + x, y, z, q.r, q]); }
+  if (g.i === HEN) for (const q of g.list || []) { if (q.taken) continue; q.s = Math.max(0, 1 - (d - q.o) / (REACH - q.o)); const [x, y, z] = path(q, q.s); out.push([q.what, px + x, y, z, q.r, q]); }
   if (g.i === DUCK) for (const [off, what, y] of SKI[g.k]) out.push([what, g.x - off, y + (what === 'bubble' ? Math.sin(clock * 3 + g.ph) * 0.12 : 0), 0, (what === 'bubble' ? 0.46 : 0.42) * ease]);
   if (g.i === TOUCAN) for (const q of g.fruit) if (!q.gone) out.push([q.hard ? 'melon' : g.hot ? 'face' : 'orange', g.x + Math.sin(q.j * 2.3 + g.ph) * 0.08, 0.5 + q.j * GAP + Math.sin(clock * 1.8 + g.ph) * g.sway, 0, q.hard ? 0.45 : 0.43, q]);
   if (g.i === COW) { const c = g.hole + (g.hot ? Math.sin(clock * 1.5 + g.ph) * 0.55 : 0);
