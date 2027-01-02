@@ -1,11 +1,14 @@
 // Powerups: a pocket watch that slows time, a bubble shield that takes one crash, and a potion that makes you tiny.
 // Each floats between two pillars inside a bubble and starts as soon as you touch it.
+// The golden snitch is the rare one: it darts off to hide right beside a pillar, and catching it lets you smash through everything for a while.
 import * as THREE from 'three';
 import { mat } from './craft.js';
 import { hazed } from './sky.js';
 import { noise } from './noise.js';
 
-export const KINDS = { slow: ['Slow time', 4, '#8fd8ff'], shield: ['Bubble shield', 0, '#ffd9f2'], tiny: ['Tiny', 6, '#b6f09c'] };
+export const KINDS = { slow: ['Slow time', 4, '#8fd8ff'], shield: ['Bubble shield', 0, '#ffd9f2'], tiny: ['Tiny', 6, '#b6f09c'], gold: ['Invincible', 4, '#ffd24a'] };
+const FLOATING = ['slow', 'shield', 'tiny']; // the ones in bubbles
+export const SNITCH = { first: 8, every: 20, spread: 9, sees: 4.6, reach: 0.52 }; // obstacles until the first, and between them; how near you get before it darts; how near you must be to catch it
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random;
 const film = tint => hazed(new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, roughness: 0.03, envMapIntensity: 1.5, depthWrite: false }), { uniforms: { uTint: { value: new THREE.Color(tint) } }, frag: 'uniform vec3 uTint;', normal: '{ float nv = abs(dot(normalize(normal), normalize(vViewPosition))); float rim = pow(max(1.0 - nv, 0.0), 1.7); diffuseColor.rgb = mix(uTint, 0.62 + 0.38 * cos(6.283 * (nv * 2.1 + vec3(0.0, 0.33, 0.67))), 0.4); diffuseColor.a = 0.16 + 0.84 * rim; totalEmissiveRadiance += uTint * rim * 0.55; }' });
 
@@ -21,21 +24,34 @@ function potion() { const g = new THREE.Group(), prof = [[0.001, -0.2], [0.12, -
 export class Powers {
   constructor(scene, snd) {
     Object.assign(this, { scene, snd, items: [], t: 0, left: {}, shield: false, inv: 0, bag: [] });
-    const orb = new THREE.SphereGeometry(0.46, 36, 24), make = { slow: watch, shield, tiny: potion }; this.pool = {}; for (const k in KINDS) this.pool[k] = [0, 1].map(() => { const g = new THREE.Group(), i = make[k](); i.scale.setScalar(1.35); i.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; }); const b = new THREE.Mesh(orb, this['film_' + k] ||= film(KINDS[k][2])); b.renderOrder = 2; g.add(i, b); g.userData = { i, b }; g.visible = false; scene.add(g); return g; });
+    const orb = new THREE.SphereGeometry(0.46, 36, 24), make = { slow: watch, shield, tiny: potion }; this.pool = {}; for (const k of FLOATING) this.pool[k] = [0, 1].map(() => { const g = new THREE.Group(), i = make[k](); i.scale.setScalar(1.35); i.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; }); const b = new THREE.Mesh(orb, this['film_' + k] ||= film(KINDS[k][2])); b.renderOrder = 2; g.add(i, b); g.userData = { i, b }; g.visible = false; scene.add(g); return g; });
     this.bubble = new THREE.Mesh(new THREE.SphereGeometry(0.62, 40, 28), film('#ffd9f2')); this.bubble.renderOrder = 3; this.bubble.visible = false; scene.add(this.bubble);
+    // the snitch: a gold ball with quick feathered wings
+    const gold = mat(0xffb726, { metalness: 1, roughness: 0.16, clearcoat: 1, emissive: 0xff9a00, emissiveIntensity: 0.45 }), ball = this.ball = new THREE.Group(); ball.add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 32, 24), gold)); for (const [x, y] of [[0, 0], [Math.PI / 2, 0.5], [0.9, 1.2]]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.008, 8, 48), mat(0x9a5a08, { metalness: 1, roughness: 0.3 })); o.rotation.set(x, y, 0); ball.add(o); }
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.12, 0.24, 0.52, 0.30); for (const [x, y] of [[0.44, 0.20], [0.40, 0.21], [0.33, 0.12], [0.28, 0.13], [0.20, 0.04], [0.14, 0.04]]) sh.lineTo(x, y); sh.lineTo(0, 0); const wm = mat(0xfff0c2, { roughness: 0.35, emissive: 0xffc861, emissiveIntensity: 0.35, side: THREE.DoubleSide }); this.flaps = [-1, 1].map(k => { const w = new THREE.Group(), m = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), wm); m.rotation.y = k > 0 ? -Math.PI / 2 : Math.PI / 2; w.add(m); w.position.set(-0.03, 0.10, k * 0.12); ball.add(w); return w; }); ball.visible = false; scene.add(ball);
+    this.aura = new THREE.Mesh(new THREE.SphereGeometry(0.66, 40, 28), film('#ffc62e')); this.aura.renderOrder = 3; this.aura.visible = false; scene.add(this.aura);
+    this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0x8f8370, { roughness: 0.95, flatShading: true }), 60); this.rocks.frustumCulled = false; this.rocks.castShadow = true; this.rocks.visible = false; scene.add(this.rocks); this.bits = []; this.bi = 0; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler();
     // sparks for pickups and perfect passes, and fireflies after dark
     const dot = (n, size) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { s: { value: size }, h: { value: 800 } }, vertexShader: 'attribute vec4 tone; varying vec4 vT; uniform float s, h; void main(){ vT = tone; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = s * h / -p.z; }', fragmentShader: 'varying vec4 vT; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vT.rgb * vT.a * (exp(-d * d * 5.0) - 0.0067) * 2.2, 1.0); }' }), p = new THREE.Points(g, m); p.frustumCulled = false; scene.add(p); return p; };
     this.sp = dot(90, 0.20); this.sparks = []; this.si = 0; this.fly = dot(46, 0.15); this.flies = Array.from({ length: 46 }, () => ({ x: R() * 24, y: 0.5 + R() * 6, z: -3 + R() * 4.5, a: R() * 9, s: 0.4 + R() }));
   }
-  reset() { this.items.length = 0; this.left = {}; this.shield = false; this.inv = 0; this.bag = []; for (const k in this.pool) this.pool[k].forEach(g => { g.visible = false; g.userData.used = false; }); this.bubble.visible = false; this.sparks.length = 0; this.hud(); }
+  reset() { this.items.length = 0; this.hunt = null; this.ball.visible = this.aura.visible = this.rocks.visible = false; this.bits.length = 0; this.left = {}; this.shield = false; this.inv = 0; this.bag = []; for (const k in this.pool) this.pool[k].forEach(g => { g.visible = false; g.userData.used = false; }); this.bubble.visible = false; this.sparks.length = 0; this.hud(); }
   get slow() { return this.left.slow > 0; }
   get tiny() { return this.left.tiny > 0; }
+  get gold() { return this.left.gold > 0; }
+  // It waits in the gap of the pillar at x. lips are the spots beside the rock, below and above the gap.
+  hide(x, mid, lips) { this.hunt = { x: x - 1.25, y: mid, mid, to: lips[R() * lips.length | 0], a: R() * 6, went: 0, gone: 0 }; }
+  // A pillar breaks apart where you went through it.
+  smash(x, y) { for (let i = 0; i < 20; i++) this.bits[this.bi = (this.bi + 1) % 60] = { p: V(x + (R() - 0.5) * 1.4, y + (R() - 0.5) * 2.6, (R() - 0.5) * 1.2), v: V(2 + R() * 7, (R() - 0.3) * 6, (R() - 0.4) * 6), r: V(R() * 6, R() * 6, R() * 6), s: 0.07 + R() ** 2 * 0.26 }; this.burst(x - 0.6, y, 24, '#ffd24a', 5); }
   // Every kind once, in a random order, before any of them comes round again.
-  add(x, y) { if (!this.bag.length) this.bag = Object.keys(KINDS).sort(() => R() - 0.5); const kind = this.bag.pop(), g = this.pool[kind].find(g => !g.userData.used); if (!g) return; g.userData.used = true; this.items.push({ kind, x, y, g, a: R() * 6 }); }
+  add(x, y) { if (!this.bag.length) this.bag = [...FLOATING].sort(() => R() - 0.5); const kind = this.bag.pop(), g = this.pool[kind].find(g => !g.userData.used); if (!g) return; g.userData.used = true; this.items.push({ kind, x, y, g, a: R() * 6 }); }
   free(it) { it.g.visible = it.g.userData.used = false; this.items.splice(this.items.indexOf(it), 1); }
   burst(x, y, n, col, v = 3) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { const a = R() * 6.283, q = v * (0.4 + R() * 0.8); this.sparks[this.si = (this.si + 1) % 90] = { p: V(x, y, (this.z || 0) + 0.1), v: V(Math.cos(a) * q + 2.5, Math.sin(a) * q, (R() - 0.5) * 2), t: 0, l: 0.5 + R() * 0.5, c }; } }
   // Fixed step. Times run on the real clock, so slow motion doesn't stretch itself. Returns what was just picked up.
-  tick(dt, real, x, y) {
+  tick(dt, real, x, y, easy) {
+    const h = this.hunt; if (h) { const near = h.x - x; if (!h.went && near < SNITCH.sees) { h.went = 1e-6; this.snd.tone(2600, 3900, 0.12, 0.07); this.snd.tone(3100, 4400, 0.12, 0.06, 0.1); } if (h.went) h.went = Math.min(1, h.went + dt / 0.28); const k = h.went * h.went * (3 - 2 * h.went); h.py = h.mid + (h.to - h.mid) * k + Math.sin(this.t * 5.3 + h.a) * 0.20 + Math.sin(this.t * 12.1) * 0.07; h.px = h.x + Math.sin(this.t * 3.9 + h.a) * 0.16;
+      if (near < -0.7) h.gone += dt; h.py += h.gone * h.gone * 30; if (h.gone > 1) this.hunt = null; // missed it
+      else if (!h.gone && Math.hypot(h.px - x - 0.3, h.py - y) < SNITCH.reach * (easy ? 1.4 : 1)) { this.hunt = null; this.left.gold = KINDS.gold[1]; this.hud(); this.burst(h.px, h.py, 50, '#ffd24a', 5); this.snd.brass([62, 69, 74, 78, 81], 1.1, 0.08); [86, 90, 93, 98].forEach((m, i) => this.snd.tone(440 * 2 ** ((m - 69) / 12), 440 * 2 ** ((m - 69) / 12), 0.4, 0.07, i * 0.07)); this.onCatch?.(); } }
     let got = null; for (const it of [...this.items]) { if (it.x < x - 14) { this.free(it); continue; } if (Math.hypot(it.x - x - 0.2, it.y - y) < 0.78) { got = it.kind; this.burst(it.x, it.y, 26, KINDS[got][2]); this.free(it); this.snd.power(got); if (got === 'shield') this.shield = true; else this.left[got] = KINDS[got][1]; this.hud(); } }
     for (const k in this.left) if (this.left[k] > 0) { this.left[k] -= real; if (this.left[k] <= 0) { this.left[k] = 0; if (k === 'tiny') this.snd.power('grow'); this.hud(); } } this.inv = Math.max(0, this.inv - dt); return got;
   }
@@ -44,10 +60,13 @@ export class Powers {
   draw(dt, x, y, night, h) {
     this.t += dt; const t = this.t; for (const it of this.items) { const { i, b } = it.g.userData; it.g.visible = true; it.g.position.set(it.x, it.y + Math.sin(t * 2.2 + it.a) * 0.09, 0); i.rotation.set(0.1, Math.sin(t * 1.6 + it.a) * 0.7, Math.sin(t * 2.3) * 0.1); b.scale.setScalar(1 + Math.sin(t * 3 + it.a) * 0.03); if (i.userData.hands) i.userData.hands.forEach((q, n) => { q.rotation.z = -t * (n ? 0.5 : 5); }); }
     this.bubble.visible = this.shield; if (this.shield) { this.bubble.position.set(x + 0.05, y, this.z || 0); const w = Math.sin(t * 7) * 0.04; this.bubble.scale.set(1.12 + w, 1 - w, 1); }
+    const H = this.hunt; this.ball.visible = !!H?.px; if (H?.px) { this.ball.position.set(H.px, H.py, 0); this.ball.rotation.set(0, -0.5 + Math.sin(t * 2) * 0.4, Math.sin(t * 5) * 0.2); this.flaps.forEach((w, i) => { w.rotation.x = (i ? 1 : -1) * (0.3 + Math.sin(t * 46) * 0.75); }); if (Math.random() < dt * 26) this.burst(H.px, H.py, 1, '#ffd24a', 0.6); }
+    this.aura.visible = this.gold && (this.left.gold > 1 || Math.sin(t * 24) > -0.2); if (this.aura.visible) { this.aura.position.set(x + 0.05, y, this.z || 0); this.aura.scale.setScalar(1.05 + Math.sin(t * 14) * 0.05); if (Math.random() < dt * 60) this.burst(x - 0.4, y, 1, '#ffd24a', 1.6); }
+    if (this.bits.length) { let live = false; for (let i = 0; i < 60; i++) { const b = this.bits[i]; if (!b || b.p.y < -0.4) this.m.makeScale(0, 0, 0); else { b.v.y -= 13 * dt; b.p.addScaledVector(b.v, dt); b.r.addScaledVector(b.v, dt * 0.8); this.m.compose(b.p, this.q.setFromEuler(this.e.set(b.r.x, b.r.y, b.r.z)), V(b.s, b.s * 0.8, b.s)); live = true; } this.rocks.setMatrixAt(i, this.m); } this.rocks.visible = live; this.rocks.instanceMatrix.needsUpdate = true; }
     const g = this.sp.geometry.attributes; for (let i = 0; i < 90; i++) { const q = this.sparks[i]; if (!q || q.t > q.l) { g.tone.setW(i, 0); continue; } q.t += dt; q.v.multiplyScalar(Math.exp(-dt * 2.4)); q.v.y -= dt * 2; q.p.addScaledVector(q.v, dt); g.position.setXYZ(i, q.p.x, q.p.y, q.p.z); g.tone.setXYZW(i, q.c.r * 2, q.c.g * 2, q.c.b * 2, Math.max(0, 1 - q.t / q.l) ** 1.5); } g.position.needsUpdate = g.tone.needsUpdate = true; this.sp.visible = this.sparks.length > 0; this.sp.material.uniforms.h.value = this.fly.material.uniforms.h.value = h;
     const f = this.fly.geometry.attributes; this.fly.visible = night > 0.4; if (this.fly.visible) { this.flies.forEach((q, i) => { let X = q.x + Math.sin(t * 0.5 * q.s + q.a) * 0.8; X = x - 9 + ((X - x + 9) % 24 + 24) % 24; f.position.setXYZ(i, X, q.y + Math.sin(t * 0.8 * q.s + q.a * 2) * 0.5, q.z); const e = Math.max(0, noise(t * 0.7 * q.s, i * 3.7, 1) * 2.2 + 0.25) * (night - 0.4) * 1.3; f.tone.setXYZW(i, 0.95, 1.1, 0.28, Math.min(1.3, e)); }); f.position.needsUpdate = f.tone.needsUpdate = true; }
     for (const el of document.querySelectorAll('#power i')) { const k = el.dataset.k; if (KINDS[k][1]) el.style.width = this.left[k] / KINDS[k][1] * 100 + '%'; }
   }
   hud() { const on = Object.keys(KINDS).filter(k => (k === 'shield' ? this.shield : this.left[k] > 0)); document.getElementById('power').replaceChildren(...on.map(k => { const d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('i'); b.textContent = KINDS[k][0]; i.dataset.k = k; i.style.background = KINDS[k][2]; d.append(i, b); return d; })); }
-  warm(on) { for (const k in this.pool) this.pool[k][0].visible = on; this.bubble.visible = on; }
+  warm(on) { for (const k in this.pool) this.pool[k][0].visible = on; this.bubble.visible = this.ball.visible = this.aura.visible = this.rocks.visible = on; }
 }

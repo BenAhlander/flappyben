@@ -28,4 +28,4 @@ The tables at the top of `fights.js` list all eight attacks of each boss, so tha
 
 ## Sky, powerups and music
 
-`public/js/sky.js` paints day, sunset and night and fades between them; `main.js` decides which by score. `public/js/power.js` has the three powerups. `public/js/music.js` writes the score as you play.
+`public/js/sky.js` paints day, sunset and night and fades between them; `main.js` decides which by score. `public/js/power.js` has the three powerups and the golden snitch (`SNITCH` sets how rare and how hard to catch it is). `public/js/music.js` writes the score as you play.
