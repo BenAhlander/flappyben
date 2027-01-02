@@ -9,7 +9,7 @@
 export const HEN = 0, DUCK = 1, TOUCAN = 2, COW = 3, DRAGON = 4;
 export const STYLE = { [HEN]: 'bat', [COW]: 'tilt', [DUCK]: 'ski', [TOUCAN]: 'seeds' };
 // Room around each fight: between attacks, before the first and after the last.
-export const PACE = { [HEN]: [1.20, 3, 0], [COW]: [1.30, 11, 9], [DRAGON]: [1.13, 0, 0], [DUCK]: [1.15, 5, 3], [TOUCAN]: [1.12, 1, 0] };
+export const PACE = { [HEN]: [1.20, 3, 0], [COW]: [1.16, 11, 9], [DRAGON]: [1.13, 0, 0], [DUCK]: [1.15, 5, 3], [TOUCAN]: [1.12, 1, 0] };
 export const FLOOR = 0.78, LANE = 3.3, CRUISE = 3.1; // height on skis, how far you can steer, flying height while steering
 const REACH = 11; // how far ahead of you a slingshot is let go
 export const THROW = i => i === COW ? 25 : i === DUCK ? 11 : i === HEN ? REACH : 9.6;
@@ -40,7 +40,7 @@ export function aim(g, y, ease, from) {
 }
 // Called while the level is laid out.
 export function plan(g, last, ease) {
-  if (g.i === COW) { let c; do c = (R() * 2 - 1) * 2.7; while (Math.abs(c - last.z) < 1.3 || Math.abs(c - last.z) > 3.4); last.z = g.hole = c; g.wide = (g.k < 2 ? 2.9 : g.k < 5 ? 2.4 : 2.6) / ease; g.few = g.k === 0 || g.k === 3; }
+  if (g.i === COW) { let c; do c = (R() * 2 - 1) * 2.8; while (Math.abs(c - last.z) < 1.7 || Math.abs(c - last.z) > 3.8); last.z = g.hole = c; g.wide = (g.k < 1 ? 2.6 : g.k < 5 ? 2.05 : 2.15) / ease; g.few = g.k === 0; }
   if (g.i === TOUCAN) { const [soft, sway] = FRUIT[g.k], n = soft + (ease < 1 && soft < 9 ? 1 : 0), mid = Math.round((g.mid - 0.5) / GAP), lo = mid - (n >> 1); g.sway = sway; g.fruit = []; for (let j = 0; j < ROWS; j++) g.fruit.push({ j, hard: soft < 99 && (j < lo || j >= lo + n), gone: false }); }
 }
 // Where everything in an attack is right now. d is how far the attack still has to travel.
@@ -50,7 +50,7 @@ export function things(g, px, clock, ease) {
   if (g.i === HEN) for (const q of g.list || []) { if (q.taken) continue; q.s = Math.max(0, 1 - (d - q.o) / (REACH - q.o)); const [x, y, z] = path(q, q.s); out.push([q.what, px + x, y, z, q.r, q]); }
   if (g.i === DUCK) for (const [off, what, y] of SKI[g.k]) out.push([what, g.x - off, y + (what === 'bubble' ? Math.sin(clock * 3 + g.ph) * 0.12 : 0), 0, (what === 'bubble' ? 0.46 : 0.42) * ease]);
   if (g.i === TOUCAN) for (const q of g.fruit) if (!q.gone) out.push([q.hard ? 'melon' : g.hot ? 'face' : 'orange', g.x + Math.sin(q.j * 2.3 + g.ph) * 0.08, 0.5 + q.j * GAP + Math.sin(clock * 1.8 + g.ph) * g.sway, 0, q.hard ? 0.45 : 0.43, q]);
-  if (g.i === COW) { const c = g.hole + (g.hot ? Math.sin(clock * 1.5 + g.ph) * 0.55 : 0);
+  if (g.i === COW) { const c = g.hole + (g.hot ? Math.sin(clock * 1.9 + g.ph) * 0.8 : 0);
     if (g.few) for (const s of [-1, 1]) out.push(['cow', g.x, CRUISE, c + s * (g.wide / 2 + 0.5), 0.56]); // a pair to slip between, or go around
     else for (const s of [-1, 1]) for (let j = 0, z = g.wide / 2 + 0.45; z < 8 && Math.abs(c + s * z) < 5.2; j++, z += 0.98) out.push([g.hot || (j + g.k) % 3 === 0 ? 'cow' : 'hay', g.x, CRUISE, c + s * z, 0.48]); }
   return out;

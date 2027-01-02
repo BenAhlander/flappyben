@@ -101,7 +101,7 @@ async function boot() {
   const shop = new Shop(mine, bird.face, (c, f) => { bird.build(c, f); debris.paint(bird.colors); bird.flap(); snd.flap(bird.sound); }, () => { S.mode = 'menu'; show('menu'); });
   shop.onRemove = () => board.removeFace();
   $('create').addEventListener('click', () => { snd.start(); if (S.mode === 'over') { clearCols(); debris.clear(); bird.reset(); S.y = S.py = 4.9; S.pitch = 0; S.wet = false; snd.music?.dip(false); } S.mode = 'shop'; shop.draw(); show('shop'); $('create').blur(); });
-  function begin() { bird.reset(); board.clearPending(); if (!S.easy) board.start(); clearCols(); boss.ease = S.easy ? GRANDPA.ball : 1; debris.clear(); count = T.from || 0; treat = count + 7; lastMid = 4.8; nextX = S.x + 9.5; const n0 = count; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: n0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0, run: 0, seen: 0, z: 0, zv: 0, jumps: 0, want: 0, chase: 0, ask: false }); steer.at = 0; S.rival = null; note(''); rival(); cushion(); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
+  function begin() { bird.reset(); board.clearPending(); if (!S.easy) board.start(); clearCols(); boss.ease = S.easy ? GRANDPA.ball : 1; debris.clear(); count = T.from || 0; treat = count + 7; lastMid = 4.8; nextX = S.x + 9.5; const n0 = count; for (let i = 0; i < 6; i++) spawn(); Object.assign(S, { mode: 'play', n: n0, vy: 0, wet: false, slow: 0, spin: 0, lift: 0, mom: 0, run: 0, seen: 0, z: 0, pz: 0, zv: 0, jumps: 0, want: 0, chase: 0, camZ: 0, ask: false }); steer.at = 0; S.rival = null; note(''); rival(); cushion(); if (S.y < 3 || S.y > 7) S.y = 4.9; S.px = S.x; S.py = S.y; snd.layer(1); snd.music?.dip(false); setScore(); show('play'); if (bird.sound === 'bird') snd.call(); flap(); }
   function flap() {
     if (boss.style === 'ski') { if (S.jumps > 1) { S.want = 0.14; return; } S.vy = S.jumps ? 8.2 : 9.6; S.lift = 0; S.jumps++; S.want = 0; bird.flap(); snd.flap(bird.sound); if (S.jumps === 1) { snd.hiss(900, 2600, 0.16, 0.2); water.ripple(S.x, 0, 0.6); } return; }
     if (boss.style === 'tilt') { bird.flap(); return; }
@@ -143,12 +143,12 @@ async function boot() {
   $('mute').addEventListener('click', () => { snd.setMode((snd.mode + 1) % 3); soundLabel(); try { localStorage.setItem('halcyon.sound', snd.mode); } catch {} $('mute').blur(); });
 
   function tick(dt) { // fixed step
-    S.px = S.x; S.py = S.y;
+    S.px = S.x; S.py = S.y; S.pz = S.z;
     if (S.mode === 'menu' || S.mode === 'shop') { S.x += 3.0 * dt; S.y = 4.9 + Math.sin(S.t * 1.5) * 0.16; S.vy = Math.cos(S.t * 1.5) * 0.24; if (Math.sin(S.t * 1.5) < -0.3 && bird.energy < 0.25) bird.flap(); return; }
     if (S.mode === 'over') return;
     const play = S.mode === 'play', v0 = S.vy;
     const style = play ? boss.style : undefined; S.want = Math.max(0, S.want - dt);
-    { const on = style === 'tilt'; if (on && steer.tilt !== null) steer.at = steer.tilt; else if (on && steer.keys) steer.at = Math.max(-1, Math.min(1, steer.at + steer.keys * dt * 2.6)); const z0 = S.z; S.z = mix(S.z, on ? steer.at * LANE : play ? 0 : S.z, 1 - Math.exp(-dt * (on ? 9 : 5))); S.zv = (S.z - z0) / dt; if (S.was === 'tilt' && !on && play) { S.vy = FLAP; note('Tap to fly!', true); } if (S.was === 'ski' && style !== 'ski' && play) { S.vy = 9; S.jumps = 0; note('Tap to fly!', true); } S.was = style; }
+    { const on = style === 'tilt'; if (on && steer.tilt !== null) steer.at = mix(steer.at, steer.tilt, 1 - Math.exp(-dt * 18)); /* sensors are jumpy */ else if (on && steer.keys) steer.at = Math.max(-1, Math.min(1, steer.at + steer.keys * dt * 2.6)); S.pz = S.z; if (play) { const w = on ? 11 : 5; S.zv += ((on ? steer.at * LANE : 0) - S.z) * w * w * dt - 2 * w * S.zv * dt; } else S.zv *= Math.exp(-dt * 3); S.z += S.zv * dt; /* a soft spring, so turns ease in and out */ if (S.was === 'tilt' && !on && play) { S.vy = FLAP; note('Tap to fly!', true); } if (S.was === 'ski' && style !== 'ski' && play) { S.vy = 9; S.jumps = 0; note('Tap to fly!', true); } S.was = style; }
     if (style === 'tilt') { const y0 = S.y; S.y = mix(S.y, CRUISE, 1 - Math.exp(-dt * 3)); S.vy = (S.y - y0) / dt; S.lift = 0; if (bird.energy < 0.2) bird.flap(); }
     else if (S.lift > 0) { S.lift -= dt; S.vy += FLAP * 0.28 / 0.06 * dt; }
     else if (play && S.held && S.vy < -SINK * 0.4) S.vy += (-SINK - S.vy) * (1 - Math.exp(-dt * GLIDE));
@@ -191,9 +191,9 @@ async function boot() {
     camera.position.lerpVectors(pB, pA, h); look.lerpVectors(lB, lA, h);
     { // the steering fight is seen from behind
       const on = boss.style === 'tilt' && (S.mode === 'play' || S.mode === 'dead' || S.mode === 'over'); S.chase = Math.max(0, Math.min(1, S.chase + (on ? dt : -dt) / 1.25)); const k = S.chase * S.chase * (3 - 2 * S.chase); for (const o of wings) o.visible = k > 0.02;
-      if (k > 0) { pA.set(S.x - 4.4, 4.9 + (S.y - CRUISE) * 0.3, S.z * 0.72); lA.set(S.x + 9, 3.3, S.z * 0.55); camera.position.lerp(pA, k); look.lerp(lA, k); }
+      S.camZ = mix(S.camZ || 0, S.z, 1 - Math.exp(-dt * 7)); if (k > 0) { pA.set(S.x - 4.4, 4.9 + (S.y - CRUISE) * 0.3, S.camZ * 0.78); lA.set(S.x + 9, 3.3, S.camZ * 0.66); camera.position.lerp(pA, k); look.lerp(lA, k); }
       const fov = mix(35, mix(56, 74, portrait), k); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); } }
-    camera.position.x += Math.sin(S.t * 91) * sh; camera.position.y += Math.sin(S.t * 77) * sh; camera.lookAt(look); camera.updateMatrixWorld();
+    camera.position.x += Math.sin(S.t * 91) * sh; camera.position.y += Math.sin(S.t * 77) * sh; camera.lookAt(look); if (S.chase > 0 && !calm) camera.rotateZ(-S.bank * 0.16 * S.chase); camera.updateMatrixWorld();
 
     { // one long evening: day, sunset for the first boss, twilight for the second, night for the third, then morning
       const m = S.n < 98 ? S.n : (S.n - 98) % 90 + 8, home = S.mode === 'menu' || S.mode === 'shop', aim = home ? 0 : T.sky ?? (m < 12 ? 0 : m < 46 ? 1 : m < 70 ? 1.5 : 2), d = aim - S.sky, rate = home ? 2.5 : d < 0 ? 0.55 : 0.16;
@@ -208,7 +208,7 @@ async function boot() {
 
   let acc = 0, last = 0, slowN = 0, seen = 0, sum = 0;
   const advance = dt => { if (S.ask) dt = 1e-6; S.pace = mix(S.pace ?? 1, (pow.slow && S.mode === 'play' ? 0.55 : 1) * (S.easy && S.mode === 'play' ? GRANDPA.pace : 1), 1 - Math.exp(-dt * 9)); const k = S.slow > 0 ? 0.18 : S.pace; S.slow = Math.max(0, S.slow - dt); acc += dt * k; while (acc >= 1 / 120) { tick(1 / 120); acc -= 1 / 120; }
-    const x = S.x, y = S.y, a = acc * 120; S.x = mix(S.px, x, a); S.y = mix(S.py, y, a); frame(dt * k); S.x = x; S.y = y; }; // draw between physics steps, so motion is even at any frame rate
+    const x = S.x, y = S.y, z = S.z, a = acc * 120; S.z = mix(S.pz ?? z, z, a); S.x = mix(S.px, x, a); S.y = mix(S.py, y, a); frame(dt * k); S.x = x; S.y = y; S.z = z; }; // draw between physics steps, so motion is even at any frame rate
   const loop = now => { requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const raw = (now - last) / 1000; last = now; advance(Math.min(0.05, raw));
     // drop or raise resolution until frames arrive on time
     if (raw < 0.2 && ++seen > 30) { sum += raw; if (++slowN === 50) { const avg = sum / 50; if (avg > 0.0215 && scale > 0.75) { scale = Math.max(0.75, scale * 0.84); resize(); seen = 0; } slowN = 0; sum = 0; } } };
