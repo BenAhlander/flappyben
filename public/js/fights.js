@@ -1,5 +1,5 @@
 // The five boss games. Each one asks for something different:
-//   hen     giant eggs bounce over the water, and you time your way over or under them
+//   hen     bouncing eggs close off the top, then the bottom, and golden ones show the way through
 //   cow     the camera swings behind you, and you steer left and right through what he beams down
 //   dragon  fireballs to weave around
 //   duck    he tows you on water skis, and you jump
@@ -9,14 +9,16 @@
 export const HEN = 0, DUCK = 1, TOUCAN = 2, COW = 3, DRAGON = 4;
 export const STYLE = { [COW]: 'tilt', [DUCK]: 'ski', [TOUCAN]: 'seeds' };
 // Room around each fight: between attacks, before the first and after the last.
-export const PACE = { [HEN]: [1.12, 0, 0], [COW]: [1.30, 11, 9], [DRAGON]: [1.13, 0, 0], [DUCK]: [1.15, 5, 3], [TOUCAN]: [1.12, 1, 0] };
+export const PACE = { [HEN]: [1.24, 0, 0], [COW]: [1.30, 11, 9], [DRAGON]: [1.13, 0, 0], [DUCK]: [1.15, 5, 3], [TOUCAN]: [1.12, 1, 0] };
 export const FLOOR = 0.78, LANE = 3.3, CRUISE = 3.1; // height on skis, how far you can steer, flying height while steering
 export const THROW = i => i === COW ? 25 : i === DUCK ? 11 : 9.6;
 const R = Math.random;
 
-// Eggs as [how far ahead of the last one, height, length of a bounce, size]. Each reaches you either at the top of its bounce, at the height given, or 'low', just as it hits the water.
-// 'you' is where you were when she threw it.
-const EGGS = [[[0, 'you', 10, 0.58]], [[0, 'low', 10, 0.50]], [[0, 'you', 9, 0.58]], [[3.4, 'low', 9, 0.46], [0, 'high', 9, 0.46]], [[0, 'you', 9, 0.74]], [[0, 'you', 9, 0.52], [0, 'far', 9, 0.52]], [[3.4, 'high', 9, 0.46], [0, 'low', 9, 0.50]], [[0, 'you', 10, 0.86]]];
+// Where the way through is for each attack: 'low' is under the eggs, 'high' over them, 'mid' between. It always moves, so nowhere stays safe.
+const EGGS = ['low', 'high', 'low', 'mid', 'high', 'low', 'high', 'mid'];
+// The eggs that close off the rest, by height as they reach you, and the golden egg in the open part. 0 is an egg just hitting the water.
+const SHUT = { low: [[4.7, 6.2, 7.7, 9.2], 2.4], high: [[0, 2.0, 3.4, 4.7], 7.3], mid: [[0, 2.3, 7.1, 8.6], 4.7] };
+export const PRIZE = 5; // golden eggs caught for a bubble shield
 // Fireballs as [how far ahead of the last one, height, size, sway].
 const FIRE = [[[0, 'you', 0.46, 0]], [[0, 'you', 0.46, 0]], [[0, 'you', 0.46, 1.0]], [[0, 'you', 0.43, 0], [0, 'far', 0.43, 0]], [[0, 4.8, 0.66, 1.6]], [[1.0, 'you', 0.44, 0], [0, 'far', 0.44, 0.5]], [[0, 'you', 0.41, 0], [0, 'up', 0.41, 0], [0, 'down', 0.41, 0]], [[0, 'you', 0.76, 0.4]]];
 // What floats past the skis, as [how far ahead, what, height]. Bubbles hang where a jump would take you.
@@ -29,7 +31,7 @@ const ROWS = 11, GAP = 0.9; // fruit in a wall, and the space between them
 export function aim(g, y, ease) {
   const at = Math.max(1.6, Math.min(7.8, y)), H = { you: at, far: at > 4.7 ? at - 3.1 : at + 3.1, up: at + 3.1, down: at - 3.1, low: 1.5, high: 6.0 };
   if (g.i === DRAGON) g.list = FIRE[g.k].map(([o, h, r, s]) => [o, H[h] ?? h, r * ease, s]);
-  if (g.i === HEN) g.list = EGGS[g.k].map(([o, h, len, r]) => ({ o, len, r: r * ease, top: h === 'low' ? 4.4 : Math.max(2.9, H[h]), p: h === 'low' ? 0 : 0.5, n: null }));
+  if (g.i === HEN) { const [shut, open] = SHUT[EGGS[g.k]]; g.list = [...shut, open].map((h, j) => ({ gold: j === shut.length, o: j === shut.length ? 0 : (j % 2) * 0.35, len: 10 + (j % 3), r: j === shut.length ? 0.42 : 0.52 * ease, top: h || 4, p: h ? 0.5 : 0, n: null })); }
 }
 // Called while the level is laid out.
 export function plan(g, last, ease) {
@@ -40,7 +42,7 @@ export function plan(g, last, ease) {
 export function things(g, px, clock, ease) {
   const d = g.x - px, out = [];
   if (g.i === DRAGON) for (const [i, [off, y, r, sway]] of (g.list || []).entries()) out.push(['fire', px + d * 1.05 - off, Math.max(0.9, Math.min(8.9, y + Math.sin(d * 0.75 + g.ph + i * 2) * sway)), 0, r]);
-  if (g.i === HEN) for (const q of g.list || []) { const X = d * 1.10 - q.o, p = q.p + X / q.len, b = p - Math.floor(p); q.floor = Math.floor(p); out.push([g.hatched ? 'chick' : 'egg', px + X, q.r * 1.15 + (q.top - q.r * 1.15) * 4 * b * (1 - b), 0, q.r]); }
+  if (g.i === HEN) for (const q of g.list || []) { const X = d * 1.10 - q.o, p = q.p + X / q.len, b = p - Math.floor(p); q.floor = Math.floor(p); if (!q.taken) out.push([q.gold ? 'gold' : g.hatched ? 'chick' : 'egg', px + X, q.r * 1.15 + (q.top - q.r * 1.15) * 4 * b * (1 - b), 0, q.r, q]); }
   if (g.i === DUCK) for (const [off, what, y] of SKI[g.k]) out.push([what, g.x - off, y + (what === 'bubble' ? Math.sin(clock * 3 + g.ph) * 0.12 : 0), 0, (what === 'bubble' ? 0.46 : 0.42) * ease]);
   if (g.i === TOUCAN) for (const q of g.fruit) if (!q.gone) out.push([q.hard ? 'melon' : g.hot ? 'face' : 'orange', g.x + Math.sin(q.j * 2.3 + g.ph) * 0.08, 0.5 + q.j * GAP + Math.sin(clock * 1.8 + g.ph) * g.sway, 0, q.hard ? 0.45 : 0.43, q]);
   if (g.i === COW) { const c = g.hole + (g.hot ? Math.sin(clock * 1.5 + g.ph) * 0.55 : 0);

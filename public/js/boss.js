@@ -6,7 +6,7 @@ import { mat } from './craft.js';
 import { Saucer, addEyes, addBrows, bossHat, chick, cow, hay, duckling, face, star, friedEgg } from './props.js';
 import { hazed, shared } from './sky.js';
 import { Dragon, fireGeometry, fireMaterial } from './dragon.js';
-import { HEN, DUCK, TOUCAN, COW, DRAGON, STYLE, THROW, FLOOR, aim, plan, things, blast } from './fights.js';
+import { HEN, DUCK, TOUCAN, COW, DRAGON, STYLE, THROW, FLOOR, PRIZE, aim, plan, things, blast } from './fights.js';
 import { noise, rng, smooth, mix } from './noise.js';
 
 export const EVERY = 30, FIGHT = 8; // points between bosses, attacks in a fight
@@ -15,13 +15,13 @@ const ORDER = [0, 3, 4, 1, 2]; // who comes when: hen, cow, dragon, duck, toucan
 export const kindAt = n => ORDER[(Math.floor(n / EVERY) - 1) % ORDER.length];
 // The last three attacks of a fight are the angry ones.
 export const KINDS = [
-  { name: 'Big Bertha', hint: 'Time the bouncing eggs', end: 'Bertha is over easy', sound: 'hen', hat: 'helmet', cfg: { ...fresh('chicken'), a: '#a4501f', b: '#d9924a', size: 1.25, eyes: true }, say: ['My omelette revenge!', 'Eggs-cuse me?!', 'Now I’m hard-boiled!', 'I’m scrambled!'] },
+  { name: 'Big Bertha', hint: 'Keep moving! Catch the golden eggs', end: 'Bertha is over easy', sound: 'hen', hat: 'helmet', cfg: { ...fresh('chicken'), a: '#a4501f', b: '#d9924a', size: 1.25, eyes: true }, say: ['My omelette revenge!', 'Eggs-cuse me?!', 'Now I’m hard-boiled!', 'I’m scrambled!'] },
   { name: 'Admiral Squeak', hint: 'Tap to jump. Tap twice to jump higher', end: 'The Admiral has sprung a leak', sound: 'duck', hat: 'captain', cfg: { ...fresh('duck'), size: 1.15, eyes: true }, say: ['Prepare to be squeaky clean!', 'Quack shot!', 'Ducklings, attack!', 'Pffffffbbbt!'] },
   { name: 'Tropical Tony', hint: 'Every flap fires a seed. Blast through!', end: 'Tony is seeing stars', sound: 'toucan', cfg: { ...fresh('toucan'), nose: 1.35, hat: 'propeller', eyes: true }, say: ['Toucan play that game!', 'Orange you scared?', 'This is bananas!', 'Mango down!'] },
   { name: 'Captain Moo', hint: 'Steer through the gaps', end: 'Captain Moo has left the barn', sound: 'cow', say: ['Take me to your feeder!', 'Mooo-ve it!', 'Udder destruction!', 'Beam me up! Beam me up!'] },
   { name: 'Lord Heartburn', hint: 'Weave around the fireballs', end: 'Lord Heartburn is burnt out', sound: 'dragon', say: ['I had the spicy nachos!', 'Pardon my breath!', 'EXTRA hot sauce!', 'I need an antacid…'] },
 ];
-const NAMES = ['fire', 'ember','egg', 'chick', 'orange', 'melon', 'face', 'bubble', 'duckling', 'hay', 'cow', 'star', 'drop'];
+const NAMES = ['fire', 'ember', 'egg', 'gold', 'chick', 'orange', 'melon', 'face', 'bubble', 'duckling', 'hay', 'cow', 'star', 'drop'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random;
 const FLY = 0.8, Z = -5.2; // seconds a throw takes, depth of the boss
 
@@ -50,7 +50,7 @@ export class Boss {
     const NV = 'float nv = abs(dot(normalize(normal), normalize(vViewPosition)));'; // 1 facing us, 0 at the rim
     const bubble = hazed(new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, roughness: 0.03, envMapIntensity: 1.5, depthWrite: false }), { normal: `{ ${NV} float rim = pow(max(1.0 - nv, 0.0), 1.7); diffuseColor.rgb = mix(vec3(0.75, 0.9, 1.0), 0.62 + 0.38 * cos(6.283 * (nv * 2.1 + vec3(0.0, 0.33, 0.67))), 0.65); diffuseColor.a = 0.20 + 0.80 * rim; }` });
     const inst = (g, m, n, shade = true) => { const o = new THREE.InstancedMesh(g, m, n); o.castShadow = o.receiveShadow = shade; o.frustumCulled = false; o.visible = false; this.scene.add(o); return o; };
-    this.egg = inst(egg, mat(0xffffff, { map: eggSkin, roughness: 0.42, side: THREE.FrontSide }), 56); this.orange = inst(ball, mat(0xffffff, { map: orange, bumpMap: orange, bumpScale: 1.5, roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.4, side: THREE.FrontSide }), 56);
+    this.egg = inst(egg, mat(0xffffff, { map: eggSkin, roughness: 0.42, side: THREE.FrontSide }), 56); this.gold = inst(egg, mat(0xffb01f, { metalness: 1, roughness: 0.22, emissive: 0xff9a10, emissiveIntensity: 0.35, side: THREE.FrontSide }), 12); this.back = []; this.orange = inst(ball, mat(0xffffff, { map: orange, bumpMap: orange, bumpScale: 1.5, roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.4, side: THREE.FrontSide }), 56);
     this.melon = inst(ball, mat(0xffffff, { map: melon, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.FrontSide }), 56); this.bubble = inst(ball, bubble, 56, false);
     this.drop = inst(new THREE.SphereGeometry(1, 8, 6), mat(0xe4f1f0, { roughness: 0.08, envMapIntensity: 1.5, side: THREE.FrontSide }), 240, false);
     const toy = mat(0xffffff, { vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }); this.chick = inst(chick(), toy, 56); this.cow = inst(cow(), toy, 56); this.hay = inst(hay(), toy, 56); this.duckling = inst(duckling(), toy, 12); this.face = inst(face(), toy, 56); this.star = inst(star(), mat(0xffffff, { vertexColors: true, metalness: 0.4, roughness: 0.25, emissive: 0xffa818, emissiveIntensity: 0.5 }), 12);
@@ -65,12 +65,12 @@ export class Boss {
   get kind() { return KINDS[this.i]; }
   // How the player moves right now: 'tilt', 'ski', 'seeds', or nothing special.
   get style() { const m = this.mode; return m === 'on' || (m === 'in' && this.t > 0.5) || (m === 'down' && this.i === COW && this.t < 1.5) ? STYLE[this.i] : undefined; }
-  reset() { this.mode = null; this.gates.length = this.seeds.length = 0; this.last.z = 0; this.beaten = 0; this.angry = false; this.line = null; this.yolk.visible = false; for (const f of this.birds) f.group.visible = false; this.draw(0); this.ui(null); }
+  reset() { this.mode = null; this.gates.length = this.seeds.length = 0; this.last.z = 0; this.back.length = this.golds = 0; this.beaten = 0; this.angry = false; this.line = null; this.yolk.visible = false; for (const f of this.birds) f.group.visible = false; this.draw(0); this.ui(null); }
   // Called while the level is being laid out, well before the fight starts.
   add(x, mid, index) { const i = kindAt(index), k = index % EVERY, g = { hot: k >= FIGHT - 3, x, mid, i, t: -1, k, ph: R() * 6.28, done: false, near: 9, rot: Array.from({ length: 12 }, () => [R() * 6, R() * 6, R() * 2 - 1]) }; plan(g, this.last, this.ease); this.gates.push(g); }
   seed(x, y) { if (this.seeds.length < 12) this.seeds.push({ x: x + 0.5, y: y + 0.05, t: 0 }); this.snd.tone(900, 420, 0.07, 0.10, 0, 'triangle'); }
   say(i, secs = 1.9) { this.line = { text: this.kind.say[i], t: this.i === DRAGON && i ? 1.3 : secs }; }
-  enter(n) { this.i = kindAt(n); this.angry = false; this.shock = 0; this.spinA = 0; this.yolk.visible = false; this.say(0, 2.4); this.snd.stinger(); this.quake = 1; this.mode = 'in'; this.t = 0; this.hp = FIGHT; this.hurt = 0; this.vy = 0; this.birds.forEach((f, i) => { f.group.visible = i === this.i; f.char?.(0); }); this.snd.boss(this.kind.sound, 'in'); this.ui(this.kind.name, this.kind.hint); }
+  enter(n) { this.i = kindAt(n); this.golds = 0; this.angry = false; this.shock = 0; this.spinA = 0; this.yolk.visible = false; this.say(0, 2.4); this.snd.stinger(); this.quake = 1; this.mode = 'in'; this.t = 0; this.hp = FIGHT; this.hurt = 0; this.vy = 0; this.birds.forEach((f, i) => { f.group.visible = i === this.i; f.char?.(0); }); this.snd.boss(this.kind.sound, 'in'); this.ui(this.kind.name, this.kind.hint); }
   // One attack dodged.
   hit() {
     this.hp--; this.hurt = this.shock = 1; if (this.hp > 0) { if (this.hp === 3) { this.angry = true; this.quake = 0.8; this.snd.rage(); this.snd.boss(this.kind.sound, 'rage'); this.say(2); } else { this.snd.boss(this.kind.sound, 'hurt'); if (this.hp === 6) this.say(1); } this.ui(); return; }
@@ -78,7 +78,7 @@ export class Boss {
     this.mode = 'down'; this.t = 0; this.beaten++; this.vy = 3; this.size = 1; this.a = 2.2; this.sunk = false; this.snd.boss(this.kind.sound, 'down'); this.snd.win(); this.debris.burst(this.pos, 26, 0.5); this.ui(this.kind.end, `“${this.kind.say[3]}”`); }
   // Is there anything solid here? Also remembers how close each attack came.
   hits(x, y, r, z = 0) {
-    if (this.mode === 'down') return false; for (const g of this.gates) { if (g.t < FLY * 0.7 || g.x < x - 4) continue; for (const [what, bx, by, bz, br] of things(g, this.px, this.clock, this.ease)) { if (Math.abs(bx - x) > 1.6) continue; const q = Math.hypot(bx - x, (by - y) / (what === 'egg' ? 1.2 : 1), bz - z) - br * (what === 'fire' ? 0.80 : 0.86) - r; if (q < 0) return true; g.near = Math.min(g.near, q); } }
+    if (this.mode === 'down') return false; for (const g of this.gates) { if (g.t < FLY * 0.7 || g.x < x - 4) continue; for (const [what, bx, by, bz, br] of things(g, this.px, this.clock, this.ease)) { if (what === 'gold' || Math.abs(bx - x) > 1.6) continue; const q = Math.hypot(bx - x, (by - y) / (what === 'egg' ? 1.2 : 1), bz - z) - br * (what === 'fire' ? 0.80 : 0.86) - r; if (q < 0) return true; g.near = Math.min(g.near, q); } }
     return false;
   }
   // Fixed step. Returns the attacks that were just passed.
@@ -87,8 +87,10 @@ export class Boss {
     for (const g of this.gates) {
       if (g.t < 0 && g.x - x < THROW(g.i) && this.mode) { g.t = 0; aim(g, y, this.ease); this.snd.boss(KINDS[g.i].sound, 'throw'); this.birds[g.i].flap(); this.lunge = 1; }
       else if (g.t >= 0) { g.t += dt; if (g.i === HEN) { if (g.hot && !g.hatched && g.x - x < 4.6) { g.hatched = g.t; this.snd.crack(); } if (g.t > FLY) for (const q of g.list) { const X = (g.x - x) * 1.10 - q.o, f = Math.floor(q.p + X / q.len); if (q.n !== null && f !== q.n && X > -3) { this.snd.tone(150 + 60 / q.r, 520, 0.16, 0.14); this.water.ripple(x + X, 0, 0.9); } q.n = f; } } }
+      if (g.i === HEN && g.t > FLY * 0.7 && this.mode === 'on') for (const [what, bx, by, , br, q] of things(g, x, this.clock, this.ease)) if (what === 'gold' && Math.hypot(bx - x - 0.2, by - y) < br + 0.42) { q.taken = true; this.golds++; this.back.push({ x: bx, y: by, t: 0 }); this.pow.burst(bx, by, 22, '#ffd35a', 3.4); this.onGold?.(this.golds, PRIZE); }
       if (!g.done && g.x < x) { g.done = true; out.push(g); }
     }
+    for (const q of [...this.back]) if ((q.t += dt) > 0.34) { this.back.splice(this.back.indexOf(q), 1); if (this.mode === 'on') { this.hurt = this.shock = 1; this.snd.tone(520, 130, 0.16, 0.2, 0, 'triangle'); this.snd.boss('hen', 'hurt'); } } // caught eggs fly back and bonk her
     for (const q of [...this.seeds]) { q.t += dt; q.x += dt * 17; let dead = q.t > 0.75; if (!dead && this.mode === 'on') for (const g of this.gates) { if (g.i !== TOUCAN || g.t < FLY * 0.7 || q.x < g.x - 0.6 || q.x > g.x + 0.6) continue; const b = blast(g, q.x, q.y, x, this.clock, this.ease); if (!b) continue; dead = true; if (b.hard) { this.snd.tone(1900, 1700, 0.08, 0.10); this.pow.burst(q.x - 0.3, q.y, 5, '#e8ffd0', 1.6); } else { this.snd.pop(0.8 + R() * 0.5); this.snd.hiss(1800, 500, 0.14, 0.16); this.pow.burst(q.x, q.y, 16, '#ffab2e', 3.4); } break; } if (dead) this.seeds.splice(this.seeds.indexOf(q), 1); }
     while (this.gates.length && this.gates[0].x < x - 20) this.gates.shift(); return out;
   }
@@ -128,6 +130,7 @@ export class Boss {
         const [a, b, v] = g.rot[j % 12], arc = g.i === DRAGON ? 0 : Math.sin(k * Math.PI) * 1.1, X = mix(g.from.x, bx, e), Y = mix(g.from.y, by, e) + arc, Z0 = mix(g.from.z, bz, e), rr = r * mix(0.35, 1, e) * out;
         if (what === 'fire') { put('fire', X, Y, Z0, rr * 1.12, g.t * 2 + j, 0, 0); for (let n = 0; n < 9; n++) { const u = (n * 0.618 + g.t * 1.7 + j * 0.3) % 1, a = n * 2.4 + j; put('ember', X + 0.5 + u * 2.8, Y + Math.sin(a) * r * (0.5 + u) + u * 0.5, Z0 + Math.cos(a) * r * (0.5 + u), (0.055 - u * 0.05) * out); } }
         else if (what === 'egg') put('egg', X, Y, Z0, rr, 0, b, g.t * (1.5 + v) * 1.4, by < r * 1.6 ? 0.22 * (1 - (by - r * 1.15) / (r * 0.45)) : 0);
+        else if (what === 'gold') put('gold', X, Y, Z0, rr * (1 + Math.sin(g.t * 9) * 0.05), 0, g.t * 2, Math.sin(g.t * 4) * 0.25);
         else if (what === 'chick') put('chick', X, Y + Math.sin(hop * Math.PI) * 0.12, Z0, rr * 1.08, 0, Math.sin(g.t * 9 + a) * 0.25, Math.sin(g.t * 13 + a) * 0.2, by < r * 1.6 ? 0.2 : 0);
         else if (what === 'bubble') put('bubble', X, Y, Z0, rr);
         else if (what === 'duckling') { put('duckling', X, Y + Math.sin(g.t * 7 + j) * 0.04, Z0, rr * 1.12, 0, Math.PI + 0.35 + Math.sin(g.t * 2 + a) * 0.2, Math.sin(g.t * 7 + a) * 0.14); if (by < 0.6 && Math.floor(g.t * 2 + j) !== g['r' + j]) { g['r' + j] = Math.floor(g.t * 2 + j); this.water.ripple(bx, 0, 0.35); } }
@@ -136,6 +139,7 @@ export class Boss {
         else { const spin = g.t * v * 2.2; put(what === 'face' ? 'orange' : what, X, Y, Z0, rr, what === 'face' ? 0 : a + spin, b, 0); if (what === 'face') put('face', X, Y, Z0, rr, 0.05, -0.45 + Math.sin(g.t * 3 + a) * 0.12, Math.sin(g.t * 11 + a) * 0.12); }
       });
     }
+    for (const q of this.back || []) { const k = q.t / 0.34; put('gold', mix(q.x, this.pos.x, k), mix(q.y, this.pos.y, k) + Math.sin(k * Math.PI) * 0.8, mix(0, this.pos.z, k), 0.42, 0, 0, k * 14); }
     for (const q of this.seeds || []) for (let n = 0; n < 4; n++) put('ember', q.x - n * 0.16, q.y, 0, 0.10 - n * 0.02);
     if (this.rig) { const ski = !!camera && this.style === 'ski'; this.rig.visible = this.rope.visible = ski; if (ski) { const y = this.py ?? 1, up = y - FLOOR; this.rig.position.set(x, y, 0); this.rig.rotation.z = Math.min(0.3, up * 0.16); tv.set(x + 0.42, y + 0.02, 0); ts.set(this.pos.x - 1.6, 1.6, this.pos.z + 1).sub(tv); const L = ts.length(); this.rope.position.copy(tv); this.rope.scale.set(1, L, 1); this.rope.quaternion.setFromUnitVectors(UP, ts.normalize());
       if (up < 0.05) for (let n = 0; n < 26; n++) { const u = (n * 0.618 + c * 2.6) % 1, sd = n % 2 ? 1 : -1; put('drop', x - 0.3 - u * 1.5, 0.12 + u * (0.5 + (n % 4) * 0.16) * (1 - u) * 3, sd * (0.15 + u * 0.55), (0.02 + (n % 3) * 0.014) * (1 - u * 0.5)); } } }
